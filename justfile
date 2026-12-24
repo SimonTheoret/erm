@@ -31,3 +31,6 @@ check-workspace:
 
 bench:
     cargo bench --locked --bench replay_timing
+
+bench-compare base="main":
+    scripts/bench-compare.sh {{ base }}
