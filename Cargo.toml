@@ -51,6 +51,7 @@ url.workspace = true
 uuid = { version = "1.29.3", features = ["v7"] }
 
 [dev-dependencies]
+criterion = "0.8.2"
 proptest = "1.9.0"
 tempfile.workspace = true
 test-case = "3.4.1"
@@ -61,3 +62,7 @@ lto = "fat"
 
 [features]
 json = ["ir/json"]
+
+[[bench]]
+name = "replay_timing"
+harness = false
