@@ -1,4 +1,4 @@
-# Storage specification
+# ERM specification
 
 The structure follows [arc42](https://arc42.org). Sections 7 and 9 are omitted. Section 4 records the decisions.
 
