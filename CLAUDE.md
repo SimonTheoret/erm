@@ -43,6 +43,9 @@ replay/matching exists as a library function but is not called from the request 
   container image.
 - `.github/workflows/ci.yml` runs formatting, Clippy, tests, `cargo vet`, `just crev`, compilation, Nix packaging, and the
   Nix-built Docker image for pull requests and pushes to `main`.
+- `.github/workflows/release.yml` publishes a GitHub release (Linux, macOS and Windows binaries,
+  Docker images, checksums) when a `v<version>` tag matching `Cargo.toml` is pushed. PRs that change
+  it, and manual runs, build the assets without publishing.
 - `nix build .#checks.<system>.python-lint` runs ruff and ty (configured in `ruff.toml` and
   `ty.toml`) on every Python script; CI runs it too.
 - `.github/workflows/protected-paths.yml` fails a PR that changes `tests/`, `flake.nix`, `ci.yml`,
