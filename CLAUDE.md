@@ -49,6 +49,8 @@ replay/matching exists as a library function but is not called from the request 
   assets without publishing.
 - `.github/actions/` holds the composite actions both workflows share: `nix-cache`, `cargo-build`,
   and `docker-image`. Check out the repository before using them.
+- `.github/workflows/benchmark.yml` runs the `just bench` benchmark and fails if a result is
+  above 115% of `main`'s latest, which each push to `main` stores in the `benchmark-data` branch.
 - `nix build .#checks.<system>.python-lint` runs ruff and ty (configured in `ruff.toml` and
   `ty.toml`) on every Python script; CI runs it too.
 - `.github/workflows/protected-paths.yml` fails a PR that changes `tests/`, `flake.nix`, `ci.yml`,
