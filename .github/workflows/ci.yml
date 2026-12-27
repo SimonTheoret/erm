@@ -136,12 +136,10 @@ jobs:
           - windows-latest
     steps:
       - *checkout
-      - name: Install the toolchain from rust-toolchain.toml
-        run: rustup toolchain install
       - *cargo-cache
-      - name: Build on Windows
-        if: runner.os == 'Windows'
-        run: cargo build --workspace --all-targets
+      - uses: ./.github/actions/cargo-build
+        with:
+          args: --workspace --all-targets
 
   macos-build:
     name: nix package (aarch64-darwin)

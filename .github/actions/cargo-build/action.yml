@@ -1,0 +1,29 @@
+name: Build with Cargo
+description: Install the toolchain from rust-toolchain.toml with rustup and run cargo build.
+
+inputs:
+  args:
+    description: Space-separated arguments for cargo build.
+    required: true
+  target:
+    description: Target triple. Defaults to the host.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Install the toolchain
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+      run: |
+        rustup toolchain install
+        if [[ -n $TARGET ]]; then rustup target add "$TARGET"; fi
+    - name: Build
+      shell: bash
+      env:
+        ARGS: ${{ inputs.args }}
+        TARGET: ${{ inputs.target }}
+      run: |
+        read -ra args <<< "$ARGS"
+        cargo build "${args[@]}" ${TARGET:+--target "$TARGET"}

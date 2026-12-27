@@ -5,7 +5,7 @@ on:
   push:
     tags: ["v*"]
   pull_request:
-    paths: [.github/workflows/release.yml]
+    paths: [.github/workflows/release.yml, .github/actions/**]
   workflow_dispatch:
 
 permissions:
@@ -109,12 +109,10 @@ jobs:
       RUSTFLAGS: ${{ matrix.rustflags }}
     steps:
       - *checkout
-      - name: Install the toolchain from rust-toolchain.toml
-        run: |
-          rustup toolchain install
-          rustup target add "$TARGET"
-      - name: Build
-        run: cargo build --release --locked --features json --target "$TARGET"
+      - uses: ./.github/actions/cargo-build
+        with:
+          args: --release --locked --features json
+          target: ${{ matrix.target }}
       - name: Package the binary
         run: |
           bin_dir=target/$TARGET/release
