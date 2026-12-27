@@ -33,6 +33,7 @@
           overlays = [ (import rust-overlay) ];
           pkgs = import nixpkgs { inherit system overlays; };
           rust = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
+          udeps = ((import ./nix/udeps.nix) { inherit pkgs; });
           erm =
             ((import ./nix/erm.nix) {
               inherit pkgs crane;
@@ -115,32 +116,6 @@
               Healthcheck.StartInterval = 1000000000;
               Healthcheck.Interval = 5 * 1000000000;
             };
-          };
-
-          devShells.default = pkgs.mkShell {
-            buildInputs = [
-              rust
-            ]
-            ++ (with pkgs; [
-              pkg-config
-              cargo-expand
-              cargo-nextest
-              cargo-insta
-              cargo-udeps
-              dive
-              fd
-              gdb
-              just
-              shfmt
-              actionlint
-              cargo-outdated
-              sccache
-              python315
-              ruff
-              ty
-            ]);
-
-            RUSTC_WRAPPER = "sccache";
           };
 
           formatter = pkgs.nixfmt;
@@ -228,6 +203,30 @@
               type = "app";
               program = "${integrationTest.driverInteractive}/bin/nixos-test-driver";
             };
+          };
+          devShells.default = pkgs.mkShell {
+            buildInputs = [
+              rust
+            ]
+            ++ (with pkgs; [
+              pkg-config
+              cargo-expand
+              cargo-nextest
+              cargo-insta
+              cargo-outdated
+              udeps
+              dive
+              fd
+              gdb
+              just
+              shfmt
+              actionlint
+              sccache
+              python315
+              ruff
+              ty
+            ]);
+            RUSTC_WRAPPER = "sccache";
           };
         }
       );
