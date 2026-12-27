@@ -215,6 +215,7 @@
               cargo-nextest
               cargo-insta
               cargo-outdated
+              cargo-vet
               udeps
               dive
               fd
