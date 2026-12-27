@@ -185,9 +185,9 @@ fn bench_frame_gap(criterion: &mut Criterion) {
     let mut group = criterion.benchmark_group("replay_timing");
     group
         .sampling_mode(SamplingMode::Flat)
-        .sample_size(20)
-        .warm_up_time(Duration::from_secs(2))
-        .measurement_time(Duration::from_secs(8))
+        .sample_size(100)
+        .warm_up_time(Duration::from_secs(5))
+        .measurement_time(Duration::from_secs(60))
         .noise_threshold(0.10)
         .significance_level(0.01);
     for schedule in &schedules {
