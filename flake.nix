@@ -126,6 +126,7 @@
               cargo-expand
               cargo-nextest
               cargo-insta
+              cargo-udeps
               dive
               fd
               gdb
