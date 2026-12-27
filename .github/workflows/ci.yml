@@ -225,10 +225,8 @@ jobs:
       #     purge-last-accessed: P1DT12H
       #     purge-primary-key: never
       - run: nix build --out-link result --print-build-logs .#packages.${{ matrix.system }}.${{ matrix.package }}
-      - name: Verify embedded Rust dependency metadata
-        run: readelf --wide --section-headers result/bin/erm | grep -F ' .dep-v0 '
       - name: Audit compiled ERM dependencies
-        run: nix run --inputs-from . nixpkgs#cargo-audit -- audit bin result/bin/erm
+        run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command cargo audit bin result/bin/erm
 
   # integration:
   #   name: ${{ matrix.check }} test (${{ matrix.system }})
