@@ -8,12 +8,12 @@ The structure follows [arc42](https://arc42.org). Sections 7 and 9 are omitted. 
 
 An exchange is one recorded request and its response. Its `id` is the value of the request's `x-erm-id` header. Storage saves the `id` with the exchange.
 
-ERM runs in one of two modes. Each mode uses one storage trait:
+ERM runs in one of two modes. Each mode has one crate, and inside it one private storage trait:
 
-| Mode | Trait | Operation | Behavior |
-|---|---|---|---|
-| Recording | `Recorder` | `save(exchange)` | Queues the exchange for the filesystem storage and returns. Replaces any earlier exchange with the same `id`. |
-| Replaying | `Matcher` | `matches(id) -> Option<&Exchange>` | Returns the exchange with this `id` from the in-memory storage, or `None` if there is none. |
+| Mode | Crate | Trait | Operation | Behavior |
+|---|---|---|---|---|
+| Recording | `erm-record` | `Recorder` | `save(exchange)` | Queues the exchange for the filesystem storage and returns. Replaces any earlier exchange with the same `id`. |
+| Replaying | `erm-replay` | `Matcher` | `matches(id) -> Option<&Exchange>` | Returns the exchange with this `id` from the in-memory storage, or `None` if there is none. |
 
 When replaying, ERM loads the in-memory storage from the filesystem storage at startup.
 
@@ -22,25 +22,27 @@ When replaying, ERM loads the in-memory storage from the filesystem storage at s
 | Priority | Goal | Meaning |
 |---|---|---|
 | 1 | Correctness | `matches` returns exactly what `save` stored, with the same bytes, frame order, repeated headers, and delay before each body frame. `matches` never returns a request without its response. |
-| 2 | Encapsulation | The rest of ERM uses only the storage traits. It never sees file names or the file format. |
+| 2 | Encapsulation | The binary uses only the public API of the storage crates, and passes the mode crates the `Format` its configuration selects. Outside its tests, it never builds file names, reads or writes exchange files, or serializes exchanges. |
 
 ## 2. Architecture constraints
 
 - Storage is written in Rust.
 - Storage runs on Linux, macOS, and Windows.
-- The filesystem storage does not depend on a file format. Each Cargo feature compiles in one format, and ERM's configuration selects the format that the filesystem storage reads and writes.
+- The filesystem storage does not depend on a file format. `erm-ir` always compiles in RON, and each of its format features, such as `json`, compiles in one more format. ERM's configuration selects the format that the filesystem storage reads and writes.
 - File names are valid and distinct on Linux, macOS, and Windows.
 - All exchanges fit in memory.
 - When recording, the directory is on a local, writable filesystem.
-- All storage code lives in one Rust module. The module exposes only the `Recorder` and `Matcher` traits, one constructor for each, and the types in their signatures.
+- Storage code lives in three crates. `erm-ir` holds what both modes share, `erm-record` writes exchanges, and `erm-replay` loads them.
+- `erm-ir` depends on neither mode crate, nor on `axum` or `reqwest`. The mode crates do not depend on each other or on `axum`, and `erm-replay` does not depend on `reqwest`.
+- The storage traits and their implementations are private to their crates. Each mode crate exposes one entry point for startup, one request handler, and the types in their signatures.
 
 ## 3. Context and scope
 
 | Partner | Interaction with storage |
 |---|---|
-| Request handler, Recording mode | Proxies the request to the upstream, then calls `Recorder::save` with the complete exchange. |
-| Request handler, Replaying mode | Calls `Matcher::matches` with the request's `id`. |
-| ERM startup | Reads the configuration (directory, format, and mode) and calls the constructor for the selected mode. |
+| Request handler, Recording mode | Calls `RecordingState::handle`, which proxies the request to the upstream and calls `Recorder::save` with the exchange once the response body is sent or dropped. |
+| Request handler, Replaying mode | Calls `ReplayingState::handle`, which calls `Matcher::matches` with the request's `id`. |
+| ERM startup | Reads the configuration (directory, format, and mode), then calls `erm_record::run` or `ReplayingState::new`. |
 | Filesystem | Holds one file per exchange in the configured directory. |
 
 ## 4. Solution strategy
@@ -51,19 +53,23 @@ When replaying, ERM loads the in-memory storage from the filesystem storage at s
 | Concurrent writes to the filesystem. | One writer thread receives exchanges over a channel and writes them in order. |
 | A crash leaves a partial file. | Write to a temporary file, then rename it into place. |
 | `matches` must not touch the disk. | At startup, Replaying loads every exchange into an in-memory map keyed by `id`. |
-| The format must be replaceable. | Cargo features compile in formats, and the configuration selects one. |
-| The rest of ERM must not depend on storage internals. | One module exposes only the traits, their constructors, and the types in their signatures. |
+| The format must be replaceable. | Format features of `erm-ir` compile in formats, and the configuration selects one. |
+| Both modes must agree on the format and the file names. | `erm-ir` holds `Format`, `serialize`, `deserialize`, `MockFileName`, and `STAGING_DIR`, and both mode crates use them. |
+| The rest of ERM must not depend on storage internals. | Each mode crate keeps its storage trait and implementation private. `just check-workspace` fails CI when a crate depends on one it must not. |
 | Bad state must not go unnoticed. | ERM exits with an error on a failed write or a corrupted file. |
 
 ## 5. Building block view
 
-| Block | Responsibility |
-|---|---|
-| `Id`, `Exchange` | Public types. `Id::parse` validates an `x-erm-id` value. |
-| `Recorder` trait, filesystem recorder | Sends each exchange over a channel to one writer thread, which writes the temporary file and renames it. |
-| `Matcher` trait, in-memory replayer | A `HashMap<Id, Exchange>`, filled once at startup. Nothing writes to it afterward, so it needs no lock. |
-| Loader | Reads the directory, parses every file, checks that each file name matches its `id`, and reports every corrupted file. |
-| `Format`, private trait | Serializes and deserializes an exchange and names its extension. Each Cargo feature adds one implementation. |
+| Block | Crate | Responsibility |
+|---|---|---|
+| `Id`, `Exchange` | `erm-ir` | Public types. `Id::parse` validates an `x-erm-id` value. |
+| `Format`, `serialize`, `deserialize` | `erm-ir` | Serialize and deserialize an exchange. `Format`'s `Display` names its extension. Each format feature adds one variant. |
+| `MockFileName`, `STAGING_DIR` | `erm-ir` | Name the file of an `id` in a format, and the staging dir. |
+| `run`, `RecordingState` | `erm-record` | Public. `run` starts the writer, and flushes it before it returns. `RecordingState::handle` proxies a request and saves its exchange. |
+| `Recorder` trait, filesystem recorder | `erm-record`, private | Sends each exchange over a channel to one writer thread, which writes the temporary file and renames it. |
+| `ReplayingState` | `erm-replay` | Public. `new` loads the directory. `handle` answers a request from the in-memory storage. |
+| `Matcher` trait, in-memory replayer | `erm-replay`, private | A `HashMap<Id, Exchange>`, filled once at startup. Nothing writes to it afterward, so it needs no lock. |
+| Loader | `erm-replay`, private | Reads the directory, parses every file, checks that each file name matches its `id`, and reports every corrupted file. |
 
 ## 6. Runtime view
 
@@ -137,7 +143,7 @@ Every scenario passes on Linux, macOS, and Windows, with every compiled-in forma
 | Q5 | Correctness | Delete the directory while recording, then send a request. | ERM names the file and the cause, and exits with a non-zero status. |
 | Q6 | Correctness | Send Ctrl-C while exchanges are queued. | Every queued exchange is on disk before ERM exits. |
 | Q7 | Correctness | Call `Id::parse` with an uppercase letter, a `/`, `con`, an empty string, and 201 characters. | Each call returns the error that names the rule the value breaks. |
-| Q8 | Encapsulation | Change the selected format in the configuration, or build with a different set of format features. | No code outside the storage module changes. |
+| Q8 | Encapsulation | Change the selected format in the configuration, or build with a different set of format features. | No code changes. Outside their tests, `erm-record` and `erm-replay` name no format, and only `erm-ir` and the binary's configuration do. |
 
 ## 11. Risks and technical debt
 
@@ -162,4 +168,6 @@ Every scenario passes on Linux, macOS, and Windows, with every compiled-in forma
 | Destination | The upstream URL that Recording mode is started with. ERM adds its path in front of every request path. |
 | Filesystem storage | The directory of exchange files, and the code that writes and loads them. |
 | In-memory storage | The map from `id` to exchange that answers `matches` when replaying. |
-| Format | A serialization format that a Cargo feature compiles in and the configuration selects. |
+| Format | A serialization format that `erm-ir` compiles in, always or through a format feature, and that the configuration selects. |
+| Storage crates | `erm-ir`, `erm-record`, and `erm-replay`. |
+| Binary | The `erm` crate: the CLI, the HTTP server, and logging. It uses the storage crates' public API. |
