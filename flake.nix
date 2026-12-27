@@ -210,6 +210,7 @@
             ]
             ++ (with pkgs; [
               pkg-config
+              cargo-audit
               cargo-expand
               cargo-nextest
               cargo-insta

@@ -3,6 +3,7 @@
   crane,
   features ? [ "json" ],
   static ? false,
+  auditable ? true,
   noDefaultFeature ? false,
 }:
 let
@@ -48,5 +49,9 @@ in
       '';
     }
     // commonArgs
+    // pkgs.lib.optionalAttrs auditable {
+      nativeBuildInputs = [ pkgs.cargo-auditable ];
+      cargoBuildCommand = ''cargo auditable build --profile "$CARGO_PROFILE"'';
+    }
   );
 }
