@@ -1,11 +1,14 @@
 name: Release
 
-# Pushing a v* tag publishes a release. Other triggers build every asset without publishing.
+# Pushing a v* tag publishes a release, and the schedule publishes main as nightly-<date>.
+# Other triggers build every asset without publishing.
 on:
   push:
     tags: ["v*"]
   pull_request:
     paths: [.github/workflows/release.yml, .github/actions/**]
+  schedule:
+    - cron: "17 7 * * *"
   workflow_dispatch:
 
 permissions:
@@ -27,22 +30,41 @@ jobs:
     name: version
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     outputs:
       version: ${{ steps.version.outputs.version }}
+      # Tag to publish, empty when nothing is published.
+      tag: ${{ steps.version.outputs.tag }}
+      # Version in asset names: the version, or the nightly tag.
+      label: ${{ steps.version.outputs.label }}
     steps:
       - &checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Read the version and check that the tag matches it
+      - name: Read the version and choose the tag
         id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
-          if [[ $GITHUB_REF_TYPE == tag && $GITHUB_REF_NAME != "v$version" ]]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in Cargo.toml."
-            exit 1
+          tag=""
+          label=$version
+          if [[ $GITHUB_EVENT_NAME == schedule ]]; then
+            # The run's date, not today's: a later re-run must not replace a newer nightly.
+            run_date=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.created_at[:10]')
+            tag=nightly-$run_date
+            label=$tag
+          elif [[ $GITHUB_EVENT_NAME == push ]]; then
+            tag=$GITHUB_REF_NAME
+            if [[ $tag != "v$version" ]]; then
+              echo "::error::Tag $tag does not match version $version in Cargo.toml."
+              exit 1
+            fi
           fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "version=$version" "tag=$tag" "label=$label" >> "$GITHUB_OUTPUT"
 
   linux:
     name: binary and docker image (${{ matrix.arch }}-linux)
@@ -57,7 +79,7 @@ jobs:
           - arch: aarch64
             runner: ubuntu-26.04-arm
     env:
-      VERSION: ${{ needs.version.outputs.version }}
+      LABEL: ${{ needs.version.outputs.label }}
       ARCH: ${{ matrix.arch }}
     steps:
       - *checkout
@@ -66,11 +88,11 @@ jobs:
         run: |
           nix build --out-link static --print-build-logs ".#packages.$ARCH-linux.static"
           mkdir dist
-          tar -czf "dist/erm-$VERSION-$ARCH-unknown-linux-musl.tar.gz" -C static/bin erm
+          tar -czf "dist/erm-$LABEL-$ARCH-unknown-linux-musl.tar.gz" -C static/bin erm
       - uses: ./.github/actions/docker-image
         with:
           system: ${{ matrix.arch }}-linux
-          output: dist/erm-${{ needs.version.outputs.version }}-${{ matrix.arch }}-docker-image.tar.gz
+          output: dist/erm-${{ needs.version.outputs.label }}-${{ matrix.arch }}-docker-image.tar.gz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-${{ matrix.arch }}-linux
@@ -102,6 +124,7 @@ jobs:
             rustflags: -C target-feature=+crt-static
     env:
       VERSION: ${{ needs.version.outputs.version }}
+      LABEL: ${{ needs.version.outputs.label }}
       TARGET: ${{ matrix.target }}
       BINARY: ${{ matrix.binary || 'erm' }}
       RUSTFLAGS: ${{ matrix.rustflags }}
@@ -116,7 +139,7 @@ jobs:
           bin_dir=target/$TARGET/release
           test "$("$bin_dir/$BINARY" --version)" = "erm $VERSION"
           mkdir dist
-          tar -czf "dist/erm-$VERSION-$TARGET.tar.gz" -C "$bin_dir" "$BINARY"
+          tar -czf "dist/erm-$LABEL-$TARGET.tar.gz" -C "$bin_dir" "$BINARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-${{ matrix.target }}
@@ -126,7 +149,7 @@ jobs:
 
   publish:
     name: publish
-    if: github.event_name == 'push'
+    if: needs.version.outputs.tag != ''
     needs: [version, linux, macos-windows]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -151,17 +174,32 @@ jobs:
           fi
           sha256sum -- *.tar.gz > SHA256SUMS
           cat SHA256SUMS
+      - name: Find the previous version, so the release notes do not start at a nightly
+        id: previous
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          tag=$(gh release list --exclude-drafts --exclude-pre-releases --limit 2 --json tagName \
+            --jq 'map(.tagName | select(. != env.TAG))[0] // ""')
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
+          tag_name: ${{ needs.version.outputs.tag }}
+          # Only nightlies create their tag. GitHub may reject a target it does not need.
+          target_commitish: ${{ github.event_name == 'schedule' && github.sha || '' }}
           files: dist/*
           fail_on_unmatched_files: true
           generate_release_notes: true
-          prerelease: ${{ contains(needs.version.outputs.version, '-') }}
+          previous_tag: ${{ steps.previous.outputs.tag }}
+          prerelease: ${{ contains(needs.version.outputs.tag, '-') }}
           # Stay a draft until every asset is uploaded.
           draft: true
       - name: Publish the draft
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.version.outputs.tag }}
         run: gh release edit "$TAG" --draft=false

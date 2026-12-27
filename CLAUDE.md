@@ -44,8 +44,9 @@ replay/matching exists as a library function but is not called from the request 
 - `.github/workflows/ci.yml` runs formatting, Clippy, tests, `cargo vet`, `just crev`, compilation, Nix packaging, and the
   Nix-built Docker image for pull requests and pushes to `main`.
 - `.github/workflows/release.yml` publishes a GitHub release (Linux, macOS and Windows binaries,
-  Docker images, checksums) when a `v<version>` tag matching `Cargo.toml` is pushed. PRs that change
-  it, and manual runs, build the assets without publishing.
+  Docker images, checksums) when a `v<version>` tag matching `Cargo.toml` is pushed, and nightly
+  from `main` as the prerelease `nightly-<UTC date>`. PRs that change it, and manual runs, build the
+  assets without publishing.
 - `.github/actions/` holds the composite actions both workflows share: `nix-cache`, `cargo-build`,
   and `docker-image`. Check out the repository before using them.
 - `nix build .#checks.<system>.python-lint` runs ruff and ty (configured in `ruff.toml` and
