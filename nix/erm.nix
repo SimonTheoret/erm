@@ -48,5 +48,9 @@ in
       '';
     }
     // commonArgs
+    // pkgs.lib.optionalAttrs static {
+      nativeBuildInputs = [ pkgs.cargo-auditable ];
+      cargoBuildCommand = ''cargo auditable build --profile "$CARGO_PROFILE"'';
+    }
   );
 }
