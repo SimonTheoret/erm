@@ -33,16 +33,10 @@ jobs:
         uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
       - &devshell-cache
         name: Restore and save Nix store
-        uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+        uses: ./.github/actions/nix-cache
         with:
-          primary-key: nix-devshell-${{ hashFiles('**/*.nix', '**/flake.lock', 'rust-toolchain.toml') }}
-          restore-prefixes-first-match: nix-devshell-
-          gc-max-store-size-linux: 1G
-          purge: true
-          purge-prefixes: nix-devshell-
-          purge-created: 3600
-          purge-last-accessed: P1DT12H
-          purge-primary-key: never
+          name: devshell
+          hash: ${{ hashFiles('**/*.nix', '**/flake.lock', 'rust-toolchain.toml') }}
       - name: Verify Rust, Nix, and shell formatting
         run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command just format-check
 
@@ -161,16 +155,10 @@ jobs:
       - *checkout
       - *install-nix
       - name: Restore and save Nix store
-        uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+        uses: ./.github/actions/nix-cache
         with:
-          primary-key: nix-${{ github.job }}-${{ hashFiles('**/*.nix', '**/flake.lock', 'Cargo.lock', 'rust-toolchain.toml') }}
-          restore-prefixes-first-match: nix-${{ github.job }}-
-          gc-max-store-size-macos: 1G
-          purge: true
-          purge-prefixes: nix-${{ github.job }}-
-          purge-created: 3600
-          purge-last-accessed: P1DT12H
-          purge-primary-key: never
+          name: ${{ github.job }}
+          hash: ${{ hashFiles('**/*.nix', '**/flake.lock', 'Cargo.lock', 'rust-toolchain.toml') }}
       - run: nix build --out-link result --print-build-logs .#packages.aarch64-darwin.default
 
   # cargo-dependencies:

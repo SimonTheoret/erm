@@ -1,0 +1,24 @@
+name: Cache the Nix store
+description: Restore the Nix store, and save it when the job ends. Nix must be installed first.
+
+inputs:
+  name:
+    description: Name of the cache, shared by the jobs that share a store.
+    required: true
+  hash:
+    description: Hash of the files that determine the store's content.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+      with:
+        primary-key: nix-${{ inputs.name }}-${{ inputs.hash }}
+        restore-prefixes-first-match: nix-${{ inputs.name }}-
+        gc-max-store-size: 1G
+        purge: true
+        purge-prefixes: nix-${{ inputs.name }}-
+        purge-created: 3600
+        purge-last-accessed: P1DT12H
+        purge-primary-key: never
