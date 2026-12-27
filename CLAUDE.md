@@ -25,6 +25,8 @@ replay/matching exists as a library function but is not called from the request 
   (`safe-to-run` if only dev-dependencies use it) or exempted in `supply-chain/config.toml`. After
   a dependency change, run `cargo vet` and follow its suggestions (`cargo vet diff`, then
   `cargo vet certify`).
+- `just crev` — run `cargo crev verify` with the web of trust of crev's author. Fails only on `warn`
+  (a trusted reviewer rejects that exact version): most crates have no crev review (`none`).
 - `just bench` — criterion benchmark (`benches/replay_timing.rs`) of how far the frame gaps a
   client sees are from the recorded `tslf`, replayed by the real binary over loopback. It reports
   that deviation, not run time; fixtures are serialized with the `ir` crate's public API.
@@ -39,7 +41,7 @@ replay/matching exists as a library function but is not called from the request 
   worktrees (`sccache --show-stats` shows hits).
 - `nix build` builds the statically linked release binary; `nix build .#dockerImage` builds the
   container image.
-- `.github/workflows/ci.yml` runs formatting, Clippy, tests, `cargo vet`, compilation, Nix packaging, and the
+- `.github/workflows/ci.yml` runs formatting, Clippy, tests, `cargo vet`, `just crev`, compilation, Nix packaging, and the
   Nix-built Docker image for pull requests and pushes to `main`.
 - `nix build .#checks.<system>.python-lint` runs ruff and ty (configured in `ruff.toml` and
   `ty.toml`) on every Python script; CI runs it too.
