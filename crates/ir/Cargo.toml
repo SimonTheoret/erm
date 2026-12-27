@@ -20,6 +20,7 @@ url.workspace = true
 
 [dev-dependencies]
 proptest = "1.9.0"
+test-case.workspace = true
 
 [features]
 json = ["dep:serde_json"]

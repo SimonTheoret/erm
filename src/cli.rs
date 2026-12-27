@@ -179,6 +179,7 @@ mod tests {
         error::{ContextKind, ContextValue, ErrorKind},
     };
     use ir::HeaderNameError;
+    use test_case::test_case;
 
     /// Asserts that parsing failed because `arg`'s value parser rejected `value` with an `E`.
     fn assert_rejected_by<E: std::error::Error + 'static>(
@@ -227,19 +228,12 @@ mod tests {
         );
     }
 
-    #[test]
-    fn parses_http_and_https_destinations_with_base_paths() {
+    #[test_case("http://example.test/api"; "http")]
+    #[test_case("https://example.test:8443/api/"; "https with a port")]
+    fn parses_http_and_https_destinations_with_base_paths(destination: &str) {
         assert_eq!(
-            parse_destination("http://example.test/api")
-                .unwrap()
-                .as_str(),
-            "http://example.test/api"
-        );
-        assert_eq!(
-            parse_destination("https://example.test:8443/api/")
-                .unwrap()
-                .as_str(),
-            "https://example.test:8443/api/"
+            parse_destination(destination).unwrap().as_str(),
+            destination
         );
     }
 
@@ -310,20 +304,11 @@ mod tests {
         assert_eq!(redaction.query_pattern_replacements.len(), 1);
     }
 
-    #[test]
-    fn rejects_query_replacements_without_a_value() {
-        for flag in ["--replace-query", "--replace-query-regex"] {
-            let error = record_args([flag, "api_key"]).unwrap_err();
-            let arg = format!(
-                "{flag} <{}=VALUE>",
-                if flag.ends_with("regex") {
-                    "REGEX"
-                } else {
-                    "NAME"
-                }
-            );
-            assert_rejected_by::<RedactionError>(error, &arg, "api_key");
-        }
+    #[test_case("--replace-query", "--replace-query <NAME=VALUE>"; "name")]
+    #[test_case("--replace-query-regex", "--replace-query-regex <REGEX=VALUE>"; "regex")]
+    fn rejects_query_replacements_without_a_value(flag: &str, arg: &str) {
+        let error = record_args([flag, "api_key"]).unwrap_err();
+        assert_rejected_by::<RedactionError>(error, arg, "api_key");
     }
 
     #[test]
@@ -332,60 +317,45 @@ mod tests {
         assert_rejected_by::<RedactionError>(error, "--ignore-query-regex <REGEX>", "(");
     }
 
-    #[test]
-    fn parses_max_redirects_with_a_default_of_10() {
-        assert_eq!(record_args([]).unwrap().max_redirects, 10);
-        assert_eq!(
-            record_args(["--max-redirects", "3"]).unwrap().max_redirects,
-            3
-        );
+    #[test_case(&[], 10; "default")]
+    #[test_case(&["--max-redirects", "3"], 3; "explicit")]
+    fn parses_max_redirects_with_a_default_of_10(extra: &[&str], expected: usize) {
+        let args = record_args(extra.iter().copied()).unwrap();
+        assert_eq!(args.max_redirects, expected);
     }
 
-    #[test]
-    fn replay_rejects_record_only_options() {
-        for extra in [
-            ["--ignore-header", "x-api-key"],
-            ["-i", "x-api-key"],
-            ["--ignore-header-regex", "key"],
-            ["-I", "key"],
-            ["--ignore-query", "api_key"],
-            ["--ignore-query-regex", "key"],
-            ["--replace-query", "api_key=x"],
-            ["--replace-query-regex", "key=x"],
-            ["-q", "api_key"],
-            ["-Q", "key"],
-            ["-r", "api_key=x"],
-            ["-R", "key=x"],
-            ["--destination", "http://example.test"],
-            ["--max-redirects", "1"],
-        ] {
-            let error =
-                Args::try_parse_from(["erm", "replay"].into_iter().chain(extra)).unwrap_err();
-            assert_eq!(error.kind(), ErrorKind::UnknownArgument, "{extra:?}");
-        }
+    #[test_case("--ignore-header", "x-api-key"; "ignore header")]
+    #[test_case("-i", "x-api-key"; "ignore header short")]
+    #[test_case("--ignore-header-regex", "key"; "ignore header regex")]
+    #[test_case("-I", "key"; "ignore header regex short")]
+    #[test_case("--ignore-query", "api_key"; "ignore query")]
+    #[test_case("-q", "api_key"; "ignore query short")]
+    #[test_case("--ignore-query-regex", "key"; "ignore query regex")]
+    #[test_case("-Q", "key"; "ignore query regex short")]
+    #[test_case("--replace-query", "api_key=x"; "replace query")]
+    #[test_case("-r", "api_key=x"; "replace query short")]
+    #[test_case("--replace-query-regex", "key=x"; "replace query regex")]
+    #[test_case("-R", "key=x"; "replace query regex short")]
+    #[test_case("--destination", "http://example.test"; "destination")]
+    #[test_case("--max-redirects", "1"; "max redirects")]
+    fn replay_rejects_record_only_options(flag: &str, value: &str) {
+        let error = Args::try_parse_from(["erm", "replay", flag, value]).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::UnknownArgument);
     }
 
-    #[test]
-    fn common_options_go_before_or_after_the_mode() {
-        for argv in [
-            ["erm", "-p", "9000", "replay"],
-            ["erm", "replay", "-p", "9000"],
-        ] {
-            let args = Args::try_parse_from(argv).unwrap();
-            assert!(matches!(args.mode, Mode::Replay));
-            assert_eq!(args.common.port, 9000);
-        }
+    #[test_case(["erm", "-p", "9000", "replay"]; "before")]
+    #[test_case(["erm", "replay", "-p", "9000"]; "after")]
+    fn common_options_go_before_or_after_the_mode(argv: [&str; 4]) {
+        let args = Args::try_parse_from(argv).unwrap();
+        assert!(matches!(args.mode, Mode::Replay));
+        assert_eq!(args.common.port, 9000);
     }
 
-    #[test]
-    fn rejects_invalid_destination_shapes() {
-        for destination in [
-            "ftp://example.test/api",
-            "https://example.test/api?q=value",
-            "https://example.test/api#fragment",
-            "/relative/path",
-        ] {
-            assert!(parse_destination(destination).is_err(), "{destination}");
-        }
+    #[test_case("ftp://example.test/api"; "unsupported scheme")]
+    #[test_case("https://example.test/api?q=value"; "query")]
+    #[test_case("https://example.test/api#fragment"; "fragment")]
+    #[test_case("/relative/path"; "relative path")]
+    fn rejects_invalid_destination_shapes(destination: &str) {
+        assert!(parse_destination(destination).is_err());
     }
 }

@@ -90,51 +90,49 @@ impl Display for Id {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use test_case::test_case;
 
-    #[test]
-    fn parse_accepts_ids_inside_the_rule() {
-        let longest = "a".repeat(200);
-        for id in ["a", "az09-_", &longest, "com", "com10", "lpt", "conn"] {
-            assert_eq!(Id::parse(id.as_bytes()).unwrap().as_str(), id);
-        }
+    fn forbidden(index: usize, character: char) -> InvalidId {
+        InvalidId::ForbiddenCharacter { index, character }
     }
 
-    #[test]
-    fn parse_names_the_rule_each_id_breaks() {
-        use InvalidId::*;
-        let forbidden = |index, character| ForbiddenCharacter { index, character };
-        let too_long = "a".repeat(201);
-        let cases = [
-            ("", Empty),
-            (&too_long, TooLong { length: 201 }),
-            ("Foo", forbidden(0, 'F')),
-            ("fooZ", forbidden(3, 'Z')),
-            ("a/b", forbidden(1, '/')),
-            ("a.b", forbidden(1, '.')),
-            ("a b", forbidden(1, ' ')),
-            ("a`", forbidden(1, '`')),
-            ("z{", forbidden(1, '{')),
-            ("9:", forbidden(1, ':')),
-            ("é", forbidden(0, 'é')),
-            ("con", ReservedName("con".into())),
-            ("prn", ReservedName("prn".into())),
-            ("aux", ReservedName("aux".into())),
-            ("nul", ReservedName("nul".into())),
-            ("com0", ReservedName("com0".into())),
-            ("com9", ReservedName("com9".into())),
-            ("lpt0", ReservedName("lpt0".into())),
-            ("lpt9", ReservedName("lpt9".into())),
-        ];
-        for (id, reason) in cases {
-            assert_eq!(Id::parse(id.as_bytes()), Err(reason), "{id:?}");
-        }
-        assert_eq!(
-            Id::parse(b"ok\xff"),
-            Err(InvalidId::NotUtf8 {
-                index: 2,
-                byte: 0xff
-            })
-        );
+    fn reserved(name: &str) -> InvalidId {
+        InvalidId::ReservedName(name.into())
+    }
+
+    #[test_case("a"; "shortest")]
+    #[test_case("az09-_"; "every kind of allowed character")]
+    #[test_case(&"a".repeat(200); "longest")]
+    #[test_case("com"; "com without a digit")]
+    #[test_case("com10"; "com with two digits")]
+    #[test_case("lpt"; "lpt without a digit")]
+    #[test_case("conn"; "reserved name as a prefix")]
+    fn parse_accepts_ids_inside_the_rule(id: &str) {
+        assert_eq!(Id::parse(id.as_bytes()).unwrap().as_str(), id);
+    }
+
+    #[test_case(b"", InvalidId::Empty; "empty")]
+    #[test_case("a".repeat(201).as_bytes(), InvalidId::TooLong { length: 201 }; "too long")]
+    #[test_case(b"Foo", forbidden(0, 'F'); "leading uppercase")]
+    #[test_case(b"fooZ", forbidden(3, 'Z'); "trailing uppercase")]
+    #[test_case(b"a/b", forbidden(1, '/'); "slash")]
+    #[test_case(b"a.b", forbidden(1, '.'); "dot")]
+    #[test_case(b"a b", forbidden(1, ' '); "space")]
+    #[test_case(b"a`", forbidden(1, '`'); "backtick")]
+    #[test_case(b"z{", forbidden(1, '{'); "brace")]
+    #[test_case(b"9:", forbidden(1, ':'); "colon")]
+    #[test_case("é".as_bytes(), forbidden(0, 'é'); "non ascii")]
+    #[test_case(b"con", reserved("con"); "reserved con")]
+    #[test_case(b"prn", reserved("prn"); "reserved prn")]
+    #[test_case(b"aux", reserved("aux"); "reserved aux")]
+    #[test_case(b"nul", reserved("nul"); "reserved nul")]
+    #[test_case(b"com0", reserved("com0"); "reserved com0")]
+    #[test_case(b"com9", reserved("com9"); "reserved com9")]
+    #[test_case(b"lpt0", reserved("lpt0"); "reserved lpt0")]
+    #[test_case(b"lpt9", reserved("lpt9"); "reserved lpt9")]
+    #[test_case(b"ok\xff", InvalidId::NotUtf8 { index: 2, byte: 0xff }; "not utf8")]
+    fn parse_names_the_rule_each_id_breaks(id: &[u8], reason: InvalidId) {
+        assert_eq!(Id::parse(id), Err(reason));
     }
 
     #[test]

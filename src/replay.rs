@@ -53,24 +53,25 @@ mod tests {
     use crate::serve::{router, serve_on_loopback};
     use ir::Format;
     use tempfile::TempDir;
+    use test_case::test_case;
 
+    #[test_case("__health", None, StatusCode::OK; "health check")]
+    #[test_case("", None, StatusCode::BAD_REQUEST; "missing id")]
+    #[test_case("nested/path", Some("a.b"), StatusCode::BAD_REQUEST; "invalid id")]
+    #[test_case("nested/path", Some("unknown"), StatusCode::NOT_FOUND; "unknown id")]
     #[tokio::test]
-    async fn distinguishes_bad_requests_from_unknown_recordings() {
+    async fn distinguishes_bad_requests_from_unknown_recordings(
+        path: &str,
+        id: Option<&str>,
+        expected: StatusCode,
+    ) {
         let dir = TempDir::new().unwrap();
         let state = ReplayingState::new(dir.path(), Format::Ron).unwrap();
         let base = serve_on_loopback(router(state, replay_request)).await;
-        let client = reqwest::Client::new();
-        for (path, id, expected) in [
-            ("__health", None, StatusCode::OK),
-            ("", None, StatusCode::BAD_REQUEST),
-            ("nested/path", Some("a.b"), StatusCode::BAD_REQUEST),
-            ("nested/path", Some("unknown"), StatusCode::NOT_FOUND),
-        ] {
-            let mut request = client.get(format!("{base}{path}"));
-            if let Some(id) = id {
-                request = request.header("x-erm-id", id);
-            }
-            assert_eq!(request.send().await.unwrap().status(), expected);
+        let mut request = reqwest::Client::new().get(format!("{base}{path}"));
+        if let Some(id) = id {
+            request = request.header("x-erm-id", id);
         }
+        assert_eq!(request.send().await.unwrap().status(), expected);
     }
 }

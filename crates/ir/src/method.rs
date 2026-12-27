@@ -99,61 +99,64 @@ impl From<MethodIR> for Method {
 #[cfg(test)]
 mod tests {
     use http::Method;
+    use test_case::test_case;
 
     use super::{ExtensionMethodIR, InvalidExtensionMethod, MethodIR};
     use crate::Exchange;
 
-    fn round_trip_through_ron(token: &str) -> Result<(), String> {
+    fn assert_round_trips(token: &str) {
         let method = Method::from_bytes(token.as_bytes()).unwrap();
         let stored = ron::to_string(&MethodIR::from(method.clone())).unwrap();
         let back = Method::from(ron::from_str::<MethodIR>(&stored).unwrap());
-        if back == method {
-            Ok(())
-        } else {
-            Err(format!("{token} -> {back}"))
-        }
+        assert_eq!(back, method);
     }
 
-    fn assert_round_trips(tokens: &[&str]) {
-        let changed: Vec<String> = tokens
-            .iter()
-            .filter_map(|token| round_trip_through_ron(token).err())
-            .collect();
-        assert!(changed.is_empty(), "methods changed: {changed:?}");
+    #[test_case("OPTIONS")]
+    #[test_case("GET")]
+    #[test_case("POST")]
+    #[test_case("PUT")]
+    #[test_case("DELETE")]
+    #[test_case("HEAD")]
+    #[test_case("TRACE")]
+    #[test_case("CONNECT")]
+    #[test_case("PATCH")]
+    #[test_case("QUERY")]
+    fn standard_methods_round_trip_through_ron(token: &str) {
+        assert_round_trips(token);
+    }
+
+    #[test_case("PROPFIND")]
+    #[test_case("MKCOL")]
+    #[test_case("PURGE")]
+    #[test_case("get"; "lowercase get")]
+    fn extension_methods_round_trip_through_ron(token: &str) {
+        assert_round_trips(token);
     }
 
     #[test]
-    fn standard_methods_round_trip_through_ron() {
-        assert_round_trips(&[
-            "OPTIONS", "GET", "POST", "PUT", "DELETE", "HEAD", "TRACE", "CONNECT", "PATCH", "QUERY",
-        ]);
-    }
-
-    #[test]
-    fn extension_methods_round_trip_through_ron() {
-        assert_round_trips(&["PROPFIND", "MKCOL", "PURGE", "get"]);
-    }
-
-    #[test]
-    fn deserialization_accepts_only_valid_method_tokens() {
+    fn deserialization_accepts_a_valid_method_token() {
         let parsed: MethodIR = ron::from_str(r#"Extension("PROPFIND")"#).unwrap();
 
         assert_eq!(Method::from(parsed).as_str(), "PROPFIND");
-        assert!(ron::from_str::<MethodIR>(r#"Extension("")"#).is_err());
-        assert!(ron::from_str::<MethodIR>(r#"Extension("PROP FIND")"#).is_err());
-        assert_eq!(
-            ExtensionMethodIR::try_from("PROP FIND".to_owned()),
-            Err(InvalidExtensionMethod::NotAToken("PROP FIND".to_owned()))
-        );
     }
 
-    #[test]
-    fn deserialization_rejects_a_named_method_spelled_as_an_extension() {
-        assert!(ron::from_str::<MethodIR>(r#"Extension("GET")"#).is_err());
-        assert!(ron::from_str::<MethodIR>(r#"Extension("QUERY")"#).is_err());
+    #[test_case(r#"Extension("")"#; "empty token")]
+    #[test_case(r#"Extension("PROP FIND")"#; "token with a space")]
+    #[test_case(r#"Extension("GET")"#; "get spelled as an extension")]
+    #[test_case(r#"Extension("QUERY")"#; "query spelled as an extension")]
+    fn deserialization_rejects_invalid_extensions(stored: &str) {
+        assert!(ron::from_str::<MethodIR>(stored).is_err());
+    }
+
+    #[test_case("PROP FIND", InvalidExtensionMethod::NotAToken; "not a token")]
+    #[test_case("GET", InvalidExtensionMethod::NamedMethod; "named method")]
+    fn extension_conversion_names_the_broken_rule(
+        token: &str,
+        reason: fn(String) -> InvalidExtensionMethod,
+    ) {
         assert_eq!(
-            ExtensionMethodIR::try_from("GET".to_owned()),
-            Err(InvalidExtensionMethod::NamedMethod("GET".to_owned()))
+            ExtensionMethodIR::try_from(token.to_owned()),
+            Err(reason(token.to_owned()))
         );
     }
 

@@ -84,8 +84,10 @@ pub fn init_tracing(style: TracingOutputStyle, debug: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use LevelFilter as L;
     use proptest::{prelude::*, sample::select};
     use std::{fs, path::Path};
+    use test_case::test_case;
     use toml_edit::{DocumentMut, Item};
     use tracing::{
         Level, Metadata, Subscriber,
@@ -151,60 +153,27 @@ mod tests {
         })
     }
 
-    #[test]
-    fn levels_for_sample_rust_log_values() {
-        use LevelFilter as L;
-        // Targets: erm, erm_ir, erm_record::storage, erm_replay, hyper.
-        for (rust_log, debug, expected) in [
-            ("", false, [L::INFO; 5]),
-            ("", true, [L::DEBUG; 5]),
-            (
-                "hyper=debug",
-                false,
-                [L::INFO, L::INFO, L::INFO, L::INFO, L::DEBUG],
-            ),
-            ("hyper=debug", true, [L::DEBUG; 5]),
-            ("erm=verbose", false, [L::INFO; 5]),
-            (",", false, [L::INFO; 5]),
-            (
-                "+1,hyper=debug",
-                false,
-                [L::INFO, L::INFO, L::INFO, L::INFO, L::DEBUG],
-            ),
-            (
-                "warn,hyper=trace,",
-                false,
-                [L::WARN, L::WARN, L::WARN, L::WARN, L::TRACE],
-            ),
-            (
-                "error,hyper=debug,warn",
-                false,
-                [L::WARN, L::WARN, L::WARN, L::WARN, L::DEBUG],
-            ),
-            (
-                "erm::serve=trace",
-                false,
-                [L::INFO, L::INFO, L::INFO, L::INFO, L::OFF],
-            ),
-            (
-                "erm=info",
-                true,
-                [L::INFO, L::DEBUG, L::DEBUG, L::DEBUG, L::DEBUG],
-            ),
-        ] {
-            let targets = [
-                "erm",
-                "erm_ir",
-                "erm_record::storage",
-                "erm_replay",
-                DEPENDENCY,
-            ];
-            assert_eq!(
-                give_levels(rust_log, debug, targets),
-                expected,
-                "RUST_LOG={rust_log:?} debug={debug}"
-            );
-        }
+    // Expected levels are for erm, erm_ir, erm_record::storage, erm_replay, hyper.
+    #[test_case("", false, [L::INFO; 5]; "unset")]
+    #[test_case("", true, [L::DEBUG; 5]; "unset with debug")]
+    #[test_case("hyper=debug", false, [L::INFO, L::INFO, L::INFO, L::INFO, L::DEBUG]; "dependency only")]
+    #[test_case("hyper=debug", true, [L::DEBUG; 5]; "dependency only with debug")]
+    #[test_case("erm=verbose", false, [L::INFO; 5]; "invalid level")]
+    #[test_case(",", false, [L::INFO; 5]; "lone comma")]
+    #[test_case("+1,hyper=debug", false, [L::INFO, L::INFO, L::INFO, L::INFO, L::DEBUG]; "signed number")]
+    #[test_case("warn,hyper=trace,", false, [L::WARN, L::WARN, L::WARN, L::WARN, L::TRACE]; "trailing comma")]
+    #[test_case("error,hyper=debug,warn", false, [L::WARN, L::WARN, L::WARN, L::WARN, L::DEBUG]; "last global level wins")]
+    #[test_case("erm::serve=trace", false, [L::INFO, L::INFO, L::INFO, L::INFO, L::OFF]; "module directive")]
+    #[test_case("erm=info", true, [L::INFO, L::DEBUG, L::DEBUG, L::DEBUG, L::DEBUG]; "crate directive with debug")]
+    fn levels_for_sample_rust_log_values(rust_log: &str, debug: bool, expected: [L; 5]) {
+        let targets = [
+            "erm",
+            "erm_ir",
+            "erm_record::storage",
+            "erm_replay",
+            DEPENDENCY,
+        ];
+        assert_eq!(give_levels(rust_log, debug, targets), expected);
     }
 
     fn read_manifest(dir: &Path) -> DocumentMut {

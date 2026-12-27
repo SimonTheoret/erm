@@ -73,6 +73,7 @@ mod tests {
         time::Duration,
     };
     use tempfile::TempDir;
+    use test_case::test_case;
     use tokio::{net::TcpListener, spawn, time::sleep};
     use tracing::subscriber::{DefaultGuard, set_default};
 
@@ -189,8 +190,18 @@ mod tests {
         assert_eq!(exchange.response.parts.url.path(), "/second");
     }
 
+    #[test_case(Method::GET, "200", 200, "hello"; "get 200")]
+    #[test_case(Method::GET, "empty", 200, ""; "get empty 200")]
+    #[test_case(Method::HEAD, "200", 200, ""; "head 200")]
+    #[test_case(Method::GET, "204", 204, ""; "get 204")]
+    #[test_case(Method::GET, "304", 304, ""; "get 304")]
     #[tokio::test]
-    async fn records_responses_without_content() {
+    async fn records_responses_without_content(
+        method: Method,
+        path: &str,
+        status: u16,
+        body: &str,
+    ) {
         let (logs, _guard) = capture_logs();
         let (erm, dir) =
             record_in_front_of(Router::new().route("/empty", get(|| async { "" })).route(
@@ -201,43 +212,27 @@ mod tests {
             ))
             .await;
 
-        let cases = [
-            ("get-200", Method::GET, "200", 200, "hello"),
-            ("empty-200", Method::GET, "empty", 200, ""),
-            ("head-200", Method::HEAD, "200", 200, ""),
-            ("get-204", Method::GET, "204", 204, ""),
-            ("get-304", Method::GET, "304", 304, ""),
-        ];
-        let client = Client::new();
-        for (id, method, path, status, body) in &cases {
-            let response = client
-                .request(method.clone(), format!("{erm}{path}"))
-                .header("x-erm-id", *id)
-                .send()
-                .await
-                .unwrap();
-            assert_eq!(response.status(), *status);
-            if *method == Method::HEAD || matches!(*status, 204 | 304) {
-                assert!(
-                    response
-                        .headers()
-                        .get(http::header::CONTENT_LENGTH)
-                        .is_none_or(|length| length != "0"),
-                    "{id} claims a zero-length representation"
-                );
-            }
-            assert_eq!(
-                response.bytes().await.unwrap().as_ref(),
-                body.as_bytes(),
-                "{id}"
+        let response = Client::new()
+            .request(method.clone(), format!("{erm}{path}"))
+            .header("x-erm-id", "response")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), status);
+        if method == Method::HEAD || matches!(status, 204 | 304) {
+            assert!(
+                response
+                    .headers()
+                    .get(http::header::CONTENT_LENGTH)
+                    .is_none_or(|length| length != "0"),
+                "claims a zero-length representation"
             );
         }
+        assert_eq!(response.bytes().await.unwrap().as_ref(), body.as_bytes());
 
-        for (id, _, _, status, body) in cases {
-            let exchange = wait_for_exchange(&dir, id).await;
-            assert_eq!(StatusCode::from(exchange.response.parts.status), status);
-            assert_eq!(recorded_body(&exchange), body.as_bytes(), "{id}");
-        }
+        let exchange = wait_for_exchange(&dir, "response").await;
+        assert_eq!(StatusCode::from(exchange.response.parts.status), status);
+        assert_eq!(recorded_body(&exchange), body.as_bytes());
         assert_eq!(abrupt_body_warnings(&logs), Vec::<String>::new());
     }
 }
