@@ -46,6 +46,8 @@ replay/matching exists as a library function but is not called from the request 
 - `.github/workflows/release.yml` publishes a GitHub release (Linux, macOS and Windows binaries,
   Docker images, checksums) when a `v<version>` tag matching `Cargo.toml` is pushed. PRs that change
   it, and manual runs, build the assets without publishing.
+- `.github/actions/` holds the composite actions both workflows share: `nix-cache`, `cargo-build`,
+  and `docker-image`. Check out the repository before using them.
 - `nix build .#checks.<system>.python-lint` runs ruff and ty (configured in `ruff.toml` and
   `ty.toml`) on every Python script; CI runs it too.
 - `.github/workflows/protected-paths.yml` fails a PR that changes `tests/`, `flake.nix`, `ci.yml`,
