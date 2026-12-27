@@ -4,7 +4,9 @@ Date: 2026-12-27
 
 ## Status
 
-Proposed
+Superseded
+
+Superseded by [3. Use tests-cases for parameterization of unit tests](0003-use-tests-cases-for-parameterization-of-unit-tests.md)
 
 ## Context
 
