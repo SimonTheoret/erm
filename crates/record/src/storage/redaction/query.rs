@@ -174,6 +174,7 @@ fn split_replacement(spec: &str) -> Result<(&str, QueryAction), RedactionError> 
 mod tests {
     use super::*;
     use http::HeaderMap;
+    use test_case::test_case;
 
     /// Records an exchange whose request URI and upstream URL both carry
     /// `query`, and returns the request URI after redaction. The upstream URL
@@ -276,35 +277,29 @@ mod tests {
         assert_eq!(redacted_uri(rules, "sig=secret"), "/path?sig=a%3Db");
     }
 
-    #[test]
-    fn leaves_queries_without_a_matching_param_untouched() {
+    #[test_case("a=1&&b"; "other params")]
+    #[test_case(""; "empty query")]
+    fn leaves_queries_without_a_matching_param_untouched(query: &str) {
         let rules = vec![QueryRule::ignore_name("api_key").unwrap()];
 
-        assert_eq!(redacted_uri(rules.clone(), "a=1&&b"), "/path?a=1&&b");
-        assert_eq!(redacted_uri(rules, ""), "/path?");
+        assert_eq!(redacted_uri(rules, query), format!("/path?{query}"));
     }
 
-    #[test]
-    fn rejects_replacements_without_a_value() {
-        for parse in [QueryRule::replace_name, QueryRule::replace_pattern] {
-            let error = parse("api_key").unwrap_err();
-            assert_eq!(
-                error,
-                RedactionError::MissingReplacement("api_key".to_owned())
-            );
-        }
+    #[test_case(QueryRule::replace_name("api_key"); "name")]
+    #[test_case(QueryRule::replace_pattern("api_key"); "pattern")]
+    fn rejects_replacements_without_a_value(result: Result<QueryRule, RedactionError>) {
+        assert_eq!(
+            result.unwrap_err(),
+            RedactionError::MissingReplacement("api_key".to_owned())
+        );
     }
 
-    #[test]
-    fn rejects_invalid_patterns() {
-        for result in [
-            QueryRule::ignore_pattern("("),
-            QueryRule::replace_pattern("(=x"),
-        ] {
-            assert!(
-                matches!(result, Err(RedactionError::InvalidRegex(_))),
-                "{result:?}"
-            );
-        }
+    #[test_case(QueryRule::ignore_pattern("("); "ignore")]
+    #[test_case(QueryRule::replace_pattern("(=x"); "replace")]
+    fn rejects_invalid_patterns(result: Result<QueryRule, RedactionError>) {
+        assert!(
+            matches!(result, Err(RedactionError::InvalidRegex(_))),
+            "{result:?}"
+        );
     }
 }

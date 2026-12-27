@@ -20,6 +20,7 @@ futures = "0.3.34"
 http = "1.5.0"
 reqwest = { version = "0.13.4", features = ["http2", "rustls", "stream"] }
 tempfile = "3.23.0"
+test-case = "3.4.1"
 thiserror = "2.0.21"
 tokio = "1.53.1"
 tracing = "0.1.44"
@@ -54,7 +55,7 @@ uuid = { version = "1.29.3", features = ["v7"] }
 criterion = "0.8.2"
 proptest = "1.9.0"
 tempfile.workspace = true
-test-case = "3.4.1"
+test-case.workspace = true
 toml_edit = { version = "0.25.19", default-features = false, features = ["parse"] }
 
 [profile.release]

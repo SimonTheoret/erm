@@ -118,17 +118,10 @@ mod tests {
         stream::{self, BoxStream},
     };
     use std::{io, sync::mpsc};
+    use test_case::test_case;
 
     type Item = Result<Bytes, io::Error>;
     type Upstream = BoxStream<'static, Item>;
-    /// Name, upstream body, polls before the drop, expected frames, expected end.
-    type Case = (
-        &'static str,
-        Upstream,
-        usize,
-        &'static [&'static str],
-        BodyEnd,
-    );
 
     fn frame(text: &'static str) -> Item {
         Ok(Bytes::from_static(text.as_bytes()))
@@ -136,6 +129,14 @@ mod tests {
 
     fn upstream(items: Vec<Item>) -> Upstream {
         stream::iter(items).boxed()
+    }
+
+    fn a_then_b() -> Upstream {
+        upstream(vec![frame("a"), frame("b")])
+    }
+
+    fn a_then_failure() -> Upstream {
+        upstream(vec![frame("a"), Err(io::Error::other("upstream died"))])
     }
 
     /// Polls the body `polls` times, drops it, and returns what `on_end` received.
@@ -153,36 +154,28 @@ mod tests {
         (contents, end)
     }
 
-    #[test]
-    fn dropping_the_body_reports_how_far_it_was_read() {
-        let ab = || upstream(vec![frame("a"), frame("b")]);
-        let a_fail = || upstream(vec![frame("a"), Err(io::Error::other("upstream died"))]);
-        let pending = || stream::pending().boxed();
-        let cases: [Case; 7] = [
-            ("never polled", ab(), 0, &[], BodyEnd::Unread),
-            ("waiting on upstream", pending(), 1, &[], BodyEnd::Partial),
-            ("empty", upstream(vec![]), 1, &[], BodyEnd::Complete),
-            ("read to the end", ab(), 3, &["a", "b"], BodyEnd::Complete),
-            ("dropped midway", ab(), 1, &["a"], BodyEnd::Partial),
-            ("failed", a_fail(), 2, &["a"], BodyEnd::Failed),
-            ("failed then polled", a_fail(), 3, &["a"], BodyEnd::Failed),
-        ];
-        for (name, upstream, polls, frames, end) in cases {
-            let expected: Vec<Vec<u8>> = frames.iter().map(|f| f.as_bytes().to_vec()).collect();
-            assert_eq!(drop_after(upstream, polls), (expected, end), "{name}");
-        }
+    #[test_case(a_then_b(), 0, &[], BodyEnd::Unread; "never polled")]
+    #[test_case(stream::pending().boxed(), 1, &[], BodyEnd::Partial; "waiting on upstream")]
+    #[test_case(upstream(vec![]), 1, &[], BodyEnd::Complete; "empty")]
+    #[test_case(a_then_b(), 3, &["a", "b"], BodyEnd::Complete; "read to the end")]
+    #[test_case(a_then_b(), 1, &["a"], BodyEnd::Partial; "dropped midway")]
+    #[test_case(a_then_failure(), 2, &["a"], BodyEnd::Failed; "failed")]
+    #[test_case(a_then_failure(), 3, &["a"], BodyEnd::Failed; "failed then polled")]
+    fn dropping_the_body_reports_how_far_it_was_read(
+        upstream: Upstream,
+        polls: usize,
+        frames: &[&str],
+        end: BodyEnd,
+    ) {
+        let expected: Vec<Vec<u8>> = frames.iter().map(|f| f.as_bytes().to_vec()).collect();
+        assert_eq!(drop_after(upstream, polls), (expected, end));
     }
 
-    #[test]
-    fn only_partial_and_failed_bodies_are_abrupt() {
-        let cases = [
-            (BodyEnd::Unread, false),
-            (BodyEnd::Partial, true),
-            (BodyEnd::Failed, true),
-            (BodyEnd::Complete, false),
-        ];
-        for (end, abrupt) in cases {
-            assert_eq!(end.is_abrupt(), abrupt, "{end:?}");
-        }
+    #[test_case(BodyEnd::Unread, false; "unread is not an abrupt end")]
+    #[test_case(BodyEnd::Partial, true; "partial is an abrupt end")]
+    #[test_case(BodyEnd::Failed, true; "failed is an abrupt end")]
+    #[test_case(BodyEnd::Complete, false; "complete is not an abrupt end")]
+    fn only_partial_and_failed_bodies_are_abrupt(end: BodyEnd, abrupt: bool) {
+        assert_eq!(end.is_abrupt(), abrupt);
     }
 }

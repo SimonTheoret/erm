@@ -93,6 +93,7 @@ impl PartialEq<&str> for HeaderNameIR {
 #[cfg(test)]
 pub(crate) mod tests {
     use proptest::prelude::*;
+    use test_case::test_case;
 
     use super::*;
 
@@ -141,10 +142,10 @@ pub(crate) mod tests {
         assert_eq!(name, "x-test");
     }
 
-    #[test]
-    fn deserialization_rejects_invalid_names() {
-        assert!(ron::from_str::<HeaderNameIR>(r#""""#).is_err());
-        assert!(ron::from_str::<HeaderNameIR>(r#""x test""#).is_err());
+    #[test_case(r#""""#; "empty")]
+    #[test_case(r#""x test""#; "with a space")]
+    fn deserialization_rejects_invalid_names(stored: &str) {
+        assert!(ron::from_str::<HeaderNameIR>(stored).is_err());
     }
 
     proptest! {
