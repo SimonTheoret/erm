@@ -277,7 +277,9 @@
           # runner's rustup would download another copy.
           devShells.audit = pkgs.mkShellNoCC {
             packages = [
-              rust
+              (pkgs.rust-bin.fromRustupToolchain {
+                inherit ((builtins.fromTOML (builtins.readFile ./rust-toolchain.toml)).toolchain) channel profile;
+              })
               pkgs.cargo-audit
             ];
           };
