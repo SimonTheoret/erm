@@ -22,13 +22,14 @@ env:
   RUSTFLAGS: "-D warnings"
 
 jobs:
-  fmt:
-    name: format
+  checks:
+    name: ${{ matrix.check }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      actions: write
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [formatting, actionlint, python-lint, clippy, tests]
     steps:
       - &checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,6 +37,22 @@ jobs:
           persist-credentials: false
       - &install-nix
         uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
+      - run: nix build --no-link -L .#checks.x86_64-linux.${{ matrix.check }}
+
+  # Always query current advisories and trust data outside the Nix build sandbox.
+  dependencies:
+    name: cargo ${{ matrix.tool }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [deny, vet, crev]
+    env:
+      SAVE_CI_SHELL: ${{ github.ref == 'refs/heads/main' && matrix.tool == 'deny' }}
+    steps:
+      - *checkout
+      - *install-nix
       # Only one job on main writes this cache: pull requests can restore main's.
       - &ci-shell-cache
         name: Restore the CI shell
@@ -44,110 +61,18 @@ jobs:
         with:
           primary-key: nix-ci-shell-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.nix', '**/flake.lock', 'rust-toolchain.toml') }}
           restore-prefixes-first-match: nix-ci-shell-${{ runner.os }}-${{ runner.arch }}-
-          save: ${{ github.ref == 'refs/heads/main' && github.job == 'fmt' }}
+          save: ${{ env.SAVE_CI_SHELL == 'true' }}
           gc-max-store-size-linux: 0
-          purge: ${{ github.ref == 'refs/heads/main' && github.job == 'fmt' }}
-          purge-prefixes: nix-ci-shell-${{ runner.os }}-${{ runner.arch }}-
-          purge-created: 3600
-          purge-last-accessed: P1DT12H
-          purge-primary-key: never
       # Collecting garbage before the save would drop the flake inputs, and every job
       # would download Nixpkgs again.
       - name: Keep flake inputs in the cached store
-        if: github.ref == 'refs/heads/main' && steps.ci-shell.outputs.hit-primary-key != 'true'
+        if: env.SAVE_CI_SHELL == 'true' && steps.ci-shell.outputs.hit-primary-key != 'true'
         run: |
           nix flake archive --json | jq -r '.. | objects | .path? // empty' | sort -u |
             while read -r path; do
               nix-store --realise --add-root "$RUNNER_TEMP/flake-inputs/$(basename "$path")" "$path"
             done
-      - name: Verify Rust, Nix, and shell formatting
-        run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command just format-check
-
-  actionlint:
-    name: actionlint
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - *checkout
-      - *install-nix
-      - name: Lint GitHub Actions workflows
-        run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#actionlint --command actionlint -color
-
-  cargo-deny:
-    name: cargo deny
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - *checkout
-      - *install-nix
-      - *ci-shell-cache
-      - name: Check dependency advisories, licenses, bans, and sources
-        run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command cargo deny --workspace --locked check
-
-  clippy:
-    name: cargo clippy
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - *checkout
-      - *install-nix
-      - *ci-shell-cache
-      - &cargo-restore
-        name: Restore Cargo build output
-        id: cargo
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: &cargo-paths |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: cargo-ci-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'flake.lock', 'rust-toolchain.toml') }}
-          restore-keys: cargo-ci-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
-      - run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command cargo clippy --profile ci --workspace --all-targets --all-features
-      - &cargo-save
-        name: Save Cargo build output
-        if: github.ref == 'refs/heads/main' && steps.cargo.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: *cargo-paths
-          key: ${{ steps.cargo.outputs.cache-primary-key }}
-
-  test:
-    name: cargo test
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - *checkout
-      - *install-nix
-      - *ci-shell-cache
-      - *cargo-restore
-      - name: Check independent builds and dependency boundaries
-        run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command just check-workspace ci
-      - run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command cargo test --profile ci --workspace
-      - run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command cargo test --profile ci --workspace --all-features
-      - *cargo-save
-
-  vet:
-    name: cargo vet
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - *checkout
-      - *install-nix
-      - *ci-shell-cache
-      - name: Check that every dependency is audited or exempted
-        run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command cargo vet --locked
-
-  crev:
-    name: cargo crev verify
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - *checkout
-      - *install-nix
-      - *ci-shell-cache
-      - name: Check that no trusted reviewer rejects a dependency
-        run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command just crev
+      - run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command just ${{ matrix.tool }}
 
   coverage:
     name: coverage
@@ -200,52 +125,19 @@ jobs:
           fail_ci_if_error: ${{ !github.event.pull_request.head.repo.fork }}
 
   windows-build:
-    name: cargo build --workspace --all-targets (${{ matrix.runner }})
-    runs-on: ${{ matrix.runner }}
+    name: cargo build --workspace --all-targets (windows-latest)
+    runs-on: windows-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        runner:
-          - windows-latest
     env:
-      # This build-only job has no test backtraces to symbolize.
       CARGO_PROFILE_CI_DEBUG: "0"
     steps:
       - *checkout
-      - name: Install only the toolchain components that the build uses
-        shell: bash
-        run: |
-          channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
-          rustup toolchain install "$channel" --profile minimal --no-self-update
-          version=$(rustc "+$channel" -vV | sed -n 's/^release: //p')
-          [[ -n $version ]]
-          printf '%s\n' "RUSTUP_TOOLCHAIN=$channel" "RUSTC_VERSION=$version" >> "$GITHUB_ENV"
-      - name: Restore Windows build output
-        id: windows
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: &windows-paths |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: windows-ci-${{ runner.arch }}-${{ env.RUSTC_VERSION }}-${{ hashFiles('Cargo.lock') }}
-      - uses: ./.github/actions/cargo-build
-        with:
-          args: --profile ci --workspace --all-targets
-      - name: Save Windows build output
-        if: github.ref == 'refs/heads/main' && steps.windows.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: *windows-paths
-          key: ${{ steps.windows.outputs.cache-primary-key }}
+      - uses: ./.github/actions/windows-ci
 
   macos-build:
     name: nix package (aarch64-darwin)
     runs-on: macos-26
     timeout-minutes: 45
-    permissions:
-      contents: read
     env:
       ERM_PACKAGE: aarch64-darwin.default
       NIX_CONFIG: &build-inputs-config |
@@ -255,70 +147,11 @@ jobs:
     steps:
       - *checkout
       - *install-nix
-      - &restore-build-inputs
-        name: Restore the build inputs of the package
-        id: build-inputs
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: /tmp/erm-build-inputs
-          key: nix-build-inputs-${{ env.ERM_PACKAGE }}-${{ hashFiles('nix/erm.nix', '**/Cargo.toml', '.cargo/**', 'Cargo.lock', 'flake.lock', 'rust-toolchain.toml') }}
-          restore-keys: nix-build-inputs-${{ env.ERM_PACKAGE }}-
-      - run: nix build --out-link result --print-build-logs .#packages.aarch64-darwin.default
-      # Only main saves: other branches would evict its caches.
-      - &export-build-inputs
-        name: Export the build inputs of the package
-        if: github.ref == 'refs/heads/main' && steps.build-inputs.outputs.cache-hit != 'true'
-        run: |
-          # Drop outdated inputs, and the directories the Nix daemon created as root.
-          sudo rm -rf /tmp/erm-build-inputs
-          mkdir -p /tmp/erm-build-inputs/nar
-          store='file:///tmp/erm-build-inputs?compression=zstd&parallel-compression=true'
-          nix copy --to "$store" ".#packages.$ERM_PACKAGE.inputDerivation"
-          nix flake archive --to "$store"
-          # Leave out what cache.nixos.org serves as fast. Identical paths share one archive.
-          cd /tmp/erm-build-inputs
-          grep -l '^Sig: cache.nixos.org-1:' ./*.narinfo | xargs -r rm
-          find nar -type f | grep -vxFf <(sed -n 's/^URL: //p' ./*.narinfo) | xargs -r rm
-      - &save-build-inputs
-        name: Save the build inputs of the package
-        if: github.ref == 'refs/heads/main' && steps.build-inputs.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: /tmp/erm-build-inputs
-          key: ${{ steps.build-inputs.outputs.cache-primary-key }}
+      - uses: ./.github/actions/nix-package
 
-  # cargo-dependencies:
-  #   name: Cargo dependencies are current
-  #   runs-on: ubuntu-latest
-  #   timeout-minutes: 30
-  #   continue-on-error: true
-  #   permissions:
-  #     contents: read
-  #     actions: write
-  #   steps:
-  #     - *checkout
-  #     - *install-nix
-  #     - *ci-shell-cache
-  #     - name: Check direct dependency versions
-  #       run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command cargo outdated --root-deps-only --exit-code 1
-  #     - name: Show warning
-  #       if: failure()
-  #       run: echo "::warning title=Cargo dependencies check failed::Cargo dependencies are outdated or the check could not run; see the job log."
-
-  python-lint:
-    name: python lint
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - *checkout
-      - *install-nix
-      - name: Lint and type-check Python scripts
-        run: nix build --no-link --print-build-logs .#checks.x86_64-linux.python-lint
-
-  process-integration:
-    name: process integration test (${{ matrix.system }})
+  # Each consumer reuses its package in the same runner's Nix store.
+  package:
+    name: nix default package (${{ matrix.system }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy: &linux-systems
@@ -335,71 +168,14 @@ jobs:
     steps:
       - *checkout
       - *install-nix
-      - *restore-build-inputs
-      - run: nix build --no-link --print-build-logs .#checks.${{ matrix.system }}.process-integration
-
-  package:
-    name: nix ${{ matrix.package }} package (${{ matrix.system }})
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        system: [x86_64-linux, aarch64-linux]
-        package: [default, static]
-        include:
-          - system: x86_64-linux
-            runner: ubuntu-26.04
-          - system: aarch64-linux
-            runner: ubuntu-26.04-arm
-    env:
-      ERM_PACKAGE: ${{ matrix.system }}.${{ matrix.package }}
-      NIX_CONFIG: *build-inputs-config
-    steps:
-      - *checkout
-      - *install-nix
-      - *restore-build-inputs
-      - run: nix build --out-link result --print-build-logs .#packages.${{ matrix.system }}.${{ matrix.package }}
-      - *export-build-inputs
-      - *save-build-inputs
+      - uses: ./.github/actions/nix-package
+      - name: Process integration tests
+        run: nix build --no-link -L .#checks.${{ matrix.system }}.process-integration
       - name: Audit compiled ERM dependencies
         run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#audit --command cargo audit bin result/bin/erm
 
-  # integration:
-  #   name: ${{ matrix.check }} test (${{ matrix.system }})
-  #   needs: package
-  #   runs-on: ${{ matrix.runner }}
-  #   timeout-minutes: 45
-  #   permissions:
-  #     contents: read
-  #     actions: write
-  #   strategy:
-  #     fail-fast: false
-  #     matrix:
-  #       system: [x86_64-linux, aarch64-linux]
-  #       check: [integration, integration-static]
-  #       include:
-  #         - system: x86_64-linux
-  #           runner: ubuntu-26.04
-  #         - system: aarch64-linux
-  #           runner: ubuntu-26.04-arm
-  #         - check: integration
-  #           package: default
-  #         - check: integration-static
-  #           package: static
-  #   steps:
-  #     - *checkout
-  #     - *install-nix
-  #     - *restore-build-inputs
-  #     - run: nix build --no-link --print-build-logs .#checks.${{ matrix.system }}.${{ matrix.check }}
-  #     - name: Explore random echo cases
-  #       if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-  #       env:
-  #         EXPLORE_APP: .#apps.${{ matrix.system }}.${{ matrix.check }}-explore
-  #       run: nix run "$EXPLORE_APP" -- --no-interactive
-
   docker-image:
-    name: docker image (${{ matrix.system }})
+    name: nix static package and Docker image (${{ matrix.system }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy: *linux-systems
@@ -409,7 +185,9 @@ jobs:
     steps:
       - *checkout
       - *install-nix
-      - *restore-build-inputs
+      - uses: ./.github/actions/nix-package
+      - name: Audit compiled ERM dependencies
+        run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#audit --command cargo audit bin result/bin/erm
       - uses: ./.github/actions/docker-image
         with:
           system: ${{ matrix.system }}
@@ -450,19 +228,3 @@ jobs:
             echo "::error::Trivy did not detect any Rust dependencies in the ERM binary."
             exit 1
           fi
-
-  # nix-dependencies:
-  #   name: Nix dependencies are current
-  #   runs-on: ubuntu-latest
-  #   timeout-minutes: 30
-  #   continue-on-error: true
-  #   steps:
-  #     - *checkout
-  #     - *install-nix
-  #     - name: Check flake.lock
-  #       run: |
-  #         nix flake update
-  #         git diff --exit-code -- flake.lock
-  #     - name: Show warning
-  #       if: failure()
-  #       run: echo "::warning title=Nix dependencies check failed::Nix flake inputs are outdated or the check could not run; see the job log."

@@ -29,6 +29,12 @@ check-workspace profile="dev":
         cargo tree --workspace --all-features --locked -i "$dependency" > /dev/null
     done
 
+deny:
+    cargo deny --workspace --locked check
+
+vet:
+    cargo vet --locked
+
 # crev's author: the public web of trust starts from this identity.
 crev_root_id := "FYlr8YoYGVvDwHQxqEIs89reKKDy-oWisoO0qXXEfHE"
 crev_root_url := "https://github.com/dpc/crev-proofs"

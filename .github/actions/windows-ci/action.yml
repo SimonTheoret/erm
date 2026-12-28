@@ -1,0 +1,35 @@
+name: Build ERM on Windows
+description: Cache the Windows target directory and compile all targets with the CI profile.
+
+runs:
+  using: composite
+  steps:
+    - name: Install only the toolchain components that the build uses
+      shell: bash
+      run: |
+        channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+        rustup toolchain install "$channel" --profile minimal --no-self-update
+        version=$(rustc "+$channel" -vV | sed -n 's/^release: //p')
+        [[ -n $version ]]
+        printf '%s\n' "RUSTUP_TOOLCHAIN=$channel" "RUSTC_VERSION=$version" >> "$GITHUB_ENV"
+    - name: Restore Windows build output
+      id: windows
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          target
+        key: windows-ci-${{ runner.arch }}-${{ env.RUSTC_VERSION }}-${{ hashFiles('Cargo.lock') }}
+    - uses: ./.github/actions/cargo-build
+      with:
+        args: --profile ci --workspace --all-targets
+    - name: Save Windows build output
+      if: github.ref == 'refs/heads/main' && steps.windows.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          target
+        key: ${{ steps.windows.outputs.cache-primary-key }}
