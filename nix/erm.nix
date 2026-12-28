@@ -7,7 +7,14 @@
   noDefaultFeature ? false,
 }:
 let
-  toolchain = p: p.rust-bin.fromRustupToolchainFile ../rust-toolchain.toml;
+  devToolchain = (fromTOML (builtins.readFile ../rust-toolchain.toml)).toolchain;
+  # The build needs only cargo and rustc, not the components and targets developers use.
+  toolchain =
+    p:
+    p.rust-bin.fromRustupToolchain {
+      inherit (devToolchain) channel profile;
+      targets = pkgs.lib.optional static pkgs.pkgsStatic.stdenv.hostPlatform.rust.rustcTarget;
+    };
   craneLibDynamic = (crane.mkLib pkgs).overrideToolchain toolchain;
   craneLibStatic = (crane.mkLib pkgs.pkgsStatic).overrideToolchain toolchain;
   craneLib = if static then craneLibStatic else craneLibDynamic;
@@ -23,7 +30,15 @@ let
       maintainers = [ "simon.theoret99@gmail.com" ];
     };
 
-    src = craneLib.cleanCargoSource ../.;
+    # cleanCargoSource keeps every TOML file, so editing ruff.toml or supply-chain/ would rebuild ERM.
+    src = pkgs.lib.fileset.toSource {
+      root = ../.;
+      fileset = pkgs.lib.fileset.unions [
+        (craneLib.fileset.cargoTomlAndLock ../.)
+        (pkgs.lib.fileset.maybeMissing ../.cargo)
+        (craneLib.fileset.rust ../.)
+      ];
+    };
     strictDeps = true;
     cargoBuildExtraArgs =
       pkgs.lib.optionalString (features != [ ]) ("--features " + (pkgs.lib.strings.join "," features))
@@ -31,7 +46,13 @@ let
   };
 
   # Only the artifact selected below is evaluated and built.
-  cargoArtifacts = craneLib.buildDepsOnly commonArgs;
+  cargoArtifacts = craneLib.buildDepsOnly (
+    commonArgs
+    // {
+      # Crane also runs `cargo check` here, but most of its output is useless to `cargo build`.
+      cargoCheckCommand = "true";
+    }
+  );
 in
 {
   erm = craneLib.buildPackage (
