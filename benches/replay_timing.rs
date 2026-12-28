@@ -14,22 +14,6 @@ use ir::{ERM_HEADER_NAME, Exchange, Format, VersionIR, deserialize, sanitize_hea
 use reqwest::{Client, Request};
 use tokio::runtime::Runtime;
 
-const FIXTURES: [&str; 14] = [
-    "order-json-http1",
-    "inventory-xml-http2",
-    "tile-png-http2",
-    "shipment-sse-http1",
-    "stations-csv-http1",
-    "lookup-dns-http2",
-    "archive-range-http1",
-    "captions-vtt-http2",
-    "retired-html-http1",
-    "calendar-ics-http2",
-    "queue-throttle-http1",
-    "theme-css-http2",
-    "sensor-cbor-http2",
-    "scrape-metrics-http1",
-];
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(10);
 const STARTUP_POLL: Duration = Duration::from_millis(20);
 
@@ -41,12 +25,30 @@ struct ReplayCase {
 }
 
 impl ReplayCase {
-    fn load(dir: &Path, id: &str) -> Self {
-        let path = dir.join(format!("{id}.ron"));
-        let data = std::fs::read(&path)
+    fn load_all(dir: &Path) -> Vec<Self> {
+        let entries = std::fs::read_dir(dir)
+            .unwrap_or_else(|err| panic!("read fixture directory {}: {err}", dir.display()));
+        let mut paths = Vec::new();
+        for entry in entries {
+            let entry = entry.expect("read fixture directory entry");
+            let path = entry.path();
+            if path.extension().is_some_and(|ext| ext == "ron")
+                && entry.file_type().expect("read fixture file type").is_file()
+            {
+                paths.push(path);
+            }
+        }
+        assert!(!paths.is_empty(), "no RON fixtures in {}", dir.display());
+        paths.sort_unstable();
+        paths.iter().map(|path| Self::load(path)).collect()
+    }
+
+    fn load(path: &Path) -> Self {
+        let data = std::fs::read(path)
             .unwrap_or_else(|err| panic!("read benchmark fixture {}: {err}", path.display()));
         let exchange = deserialize(&data, Format::Ron)
             .unwrap_or_else(|err| panic!("load benchmark fixture {}: {err}", path.display()));
+        let id = exchange.give_id().as_str();
         let frames = &exchange.response.body;
         assert!(frames.len() >= 2, "{id} needs at least two response frames");
         let mut body = Vec::new();
@@ -209,7 +211,7 @@ fn bench_frame_gap(criterion: &mut Criterion) {
         .build()
         .expect("HTTP/2 client");
     let mock_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("benches/fixtures");
-    let cases = FIXTURES.map(|id| ReplayCase::load(&mock_dir, id));
+    let cases = ReplayCase::load_all(&mock_dir);
     let server = ReplayServer::start(&mock_dir, &runtime, &http1);
 
     let mut group = criterion.benchmark_group("replay_timing");

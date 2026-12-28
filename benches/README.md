@@ -2,6 +2,9 @@
 
 Run `just bench` for measurements or `cargo test --locked --bench replay_timing` for a smoke run.
 
+The benchmark runs every `.ron` file directly in `benches/fixtures/` in filename order.
+To add a case, name the file `<id>.ron` using the recording’s ID and include at least two nonempty response frames.
+
 | Fixture | HTTP version | Workload |
 | --- | --- | --- |
 | `order-json-http1` | HTTP/1.1 | Create an order with a JSON request and response. |
