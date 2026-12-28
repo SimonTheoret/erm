@@ -215,6 +215,7 @@
               cargo-expand
               cargo-nextest
               cargo-insta
+              cargo-llvm-cov
               cargo-outdated
               cargo-vet
               udeps

@@ -59,3 +59,24 @@ crev:
 
 bench:
     cargo bench --locked --bench replay_timing
+
+# Write the text, LCOV, and HTML coverage of the Rust and process integration tests to target/coverage.
+coverage:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export CARGO_TARGET_DIR="$PWD/target/coverage"
+    coverage_env=$(cargo llvm-cov show-env --sh)
+    eval "$coverage_env"
+    cargo llvm-cov clean --workspace
+    cargo test --locked --workspace --all-features
+    cargo build --locked --all-features
+    ERM_BINARY="$CARGO_TARGET_DIR/debug/erm" python3 -B -m unittest discover -v -s tests/integration
+    # Without -p, the report covers only the root crate.
+    packages=$(cargo metadata --locked --no-deps --format-version 1 |
+        python3 -c 'import json, sys; print(*("-p " + p["name"] for p in json.load(sys.stdin)["packages"]))')
+    read -ra package_flags <<< "$packages"
+    report=(cargo llvm-cov report "${package_flags[@]}")
+    rm -rf "$CARGO_TARGET_DIR/html"
+    "${report[@]}" --lcov --output-path "$CARGO_TARGET_DIR/lcov.info"
+    "${report[@]}" --html --output-dir "$CARGO_TARGET_DIR"
+    "${report[@]}" | tee "$CARGO_TARGET_DIR/summary.txt"
