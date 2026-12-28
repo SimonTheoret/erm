@@ -9,62 +9,80 @@ use std::{
 };
 
 use criterion::{BenchmarkId, Criterion, SamplingMode, criterion_group, criterion_main};
-use http::{HeaderMap, StatusCode};
-use ir::{
-    ERM_HEADER_NAME, ERMRequestParts, ERMResponseParts, Exchange, FinalRequest, FinalResponse,
-    Format, Id, MethodIR, MockFileName, TextOrBytes, TimedFrame, UriIR, VersionIR, serialize,
-};
-use reqwest::Client;
+use http::{HeaderMap, Version, header::CONTENT_TYPE};
+use ir::{ERM_HEADER_NAME, Exchange, Format, VersionIR, deserialize, sanitize_headers};
+use reqwest::{Client, Request};
 use tokio::runtime::Runtime;
 
-const FRAME_LEN: usize = 64;
-const FRAMES: usize = 20;
-const GAPS: [Duration; 2] = [Duration::from_millis(1), Duration::from_millis(10)];
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(10);
 const STARTUP_POLL: Duration = Duration::from_millis(20);
 
-/// A recorded body of `frames` frames of `FRAME_LEN` bytes, each `gap` after the previous one.
-struct FrameSchedule {
-    frames: usize,
-    gap: Duration,
+/// A recording and the byte offsets at which its response frames complete.
+struct ReplayCase {
+    exchange: Exchange,
+    body: Vec<u8>,
+    frame_ends: Vec<usize>,
 }
 
-impl FrameSchedule {
-    fn give_label(&self) -> String {
-        format!("{}ms", self.gap.as_millis())
+impl ReplayCase {
+    fn load_all(dir: &Path) -> Vec<Self> {
+        let entries = std::fs::read_dir(dir)
+            .unwrap_or_else(|err| panic!("read fixture directory {}: {err}", dir.display()));
+        let mut paths = Vec::new();
+        for entry in entries {
+            let entry = entry.expect("read fixture directory entry");
+            let path = entry.path();
+            if path.extension().is_some_and(|ext| ext == "ron")
+                && entry.file_type().expect("read fixture file type").is_file()
+            {
+                paths.push(path);
+            }
+        }
+        assert!(!paths.is_empty(), "no RON fixtures in {}", dir.display());
+        paths.sort_unstable();
+        paths.iter().map(|path| Self::load(path)).collect()
     }
 
-    fn give_id(&self) -> Id {
-        Id::parse(format!("frame-gap-{}", self.give_label()).as_bytes()).expect("valid mock id")
-    }
-
-    fn give_exchange(&self) -> Exchange {
-        let request = FinalRequest {
-            parts: ERMRequestParts {
-                method: MethodIR::Get,
-                version: VersionIR::Http11,
-                headers: HeaderMap::new().into(),
-                uri: UriIR::parse("/").expect("valid uri"),
-            },
-            body: TextOrBytes::Text(String::new()),
-            delay: Duration::ZERO,
-        };
-        let body = (0..self.frames)
-            .map(|index| TimedFrame {
-                content: TextOrBytes::Text("x".repeat(FRAME_LEN)),
-                tslf: if index == 0 { Duration::ZERO } else { self.gap },
-            })
-            .collect();
-        let response = FinalResponse {
-            parts: ERMResponseParts {
-                url: "http://upstream.invalid/".parse().expect("valid url"),
-                version: VersionIR::Http11,
-                headers: HeaderMap::new().into(),
-                status: StatusCode::OK.into(),
-            },
+    fn load(path: &Path) -> Self {
+        let data = std::fs::read(path)
+            .unwrap_or_else(|err| panic!("read benchmark fixture {}: {err}", path.display()));
+        let exchange = deserialize(&data, Format::Ron)
+            .unwrap_or_else(|err| panic!("load benchmark fixture {}: {err}", path.display()));
+        let id = exchange.give_id().as_str();
+        let frames = &exchange.response.body;
+        assert!(frames.len() >= 2, "{id} needs at least two response frames");
+        let mut body = Vec::new();
+        let mut frame_ends = Vec::with_capacity(frames.len());
+        for frame in frames {
+            assert!(
+                !frame.content.as_ref().is_empty(),
+                "{id} has an empty frame"
+            );
+            body.extend_from_slice(frame.content.as_ref());
+            frame_ends.push(body.len());
+        }
+        Self {
+            exchange,
             body,
-        };
-        Exchange::new(request, response, self.give_id())
+            frame_ends,
+        }
+    }
+
+    fn build_request(&self, client: &Client, url: &str) -> Request {
+        let request = &self.exchange.request;
+        let target = request.parts.uri.path_and_query().expect("request target");
+        let mut headers = HeaderMap::from(request.parts.headers.clone());
+        sanitize_headers(&mut headers);
+        client
+            .request(
+                request.parts.method.clone().into(),
+                format!("{url}{target}"),
+            )
+            .headers(headers)
+            .header(ERM_HEADER_NAME, self.exchange.give_id().as_str())
+            .body(bytes::Bytes::from(request.body.clone()))
+            .build()
+            .expect("benchmark request")
     }
 }
 
@@ -75,7 +93,7 @@ struct ReplayServer {
 }
 
 impl ReplayServer {
-    fn start(mock_dir: &Path, format: Format, runtime: &Runtime, client: &Client) -> Self {
+    fn start(mock_dir: &Path, runtime: &Runtime, client: &Client) -> Self {
         // erm listens on every interface, so the port must be free on all of them.
         let port = TcpListener::bind("0.0.0.0:0")
             .and_then(|listener| listener.local_addr())
@@ -88,7 +106,7 @@ impl ReplayServer {
             .arg("--port")
             .arg(port.to_string())
             .arg("--format")
-            .arg(format.to_string())
+            .arg(Format::Ron.to_string())
             .stdout(Stdio::null())
             .spawn()
             .expect("erm starts");
@@ -128,33 +146,53 @@ impl Drop for ReplayServer {
     }
 }
 
-/// Replays `schedule` once and returns the mean `|gap − recorded gap|` between its frames.
+/// Replays a fixture once and returns the mean `|gap − recorded gap|` between its frames.
 /// Frame `i` arrives with the chunk that completes its bytes, so coalesced frames count as gap 0.
-async fn measure_gap_deviation(client: &Client, url: &str, schedule: &FrameSchedule) -> Duration {
+async fn measure_gap_deviation(
+    client: &Client,
+    request: &Request,
+    case: &ReplayCase,
+    expected_headers: &HeaderMap,
+) -> Duration {
     let mut response = client
-        .get(url)
-        .header(ERM_HEADER_NAME, schedule.give_id().as_str())
-        .send()
+        .execute(request.try_clone().expect("buffered benchmark request"))
         .await
-        .and_then(|response| response.error_for_status())
         .expect("replayed response");
-    let mut arrivals = Vec::with_capacity(schedule.frames);
+    let expected = &case.exchange.response;
+    assert_eq!(
+        response.status(),
+        http::StatusCode::from(expected.parts.status)
+    );
+    assert_eq!(response.version(), Version::from(expected.parts.version));
+    assert_eq!(
+        response.headers().get(CONTENT_TYPE),
+        expected_headers.get(CONTENT_TYPE)
+    );
+
+    let mut arrivals = Vec::with_capacity(case.frame_ends.len());
+    let mut frame_ends = case.frame_ends.iter().peekable();
     let mut received = 0;
     while let Some(chunk) = response.chunk().await.expect("replayed body") {
         let now = Instant::now();
-        received += chunk.len();
-        arrivals.resize(received / FRAME_LEN, now);
+        let end = received + chunk.len();
+        assert_eq!(
+            case.body.get(received..end),
+            Some(chunk.as_ref()),
+            "replayed body bytes"
+        );
+        received = end;
+        while frame_ends.next_if(|&&end| end <= received).is_some() {
+            arrivals.push(now);
+        }
     }
-    assert_eq!(
-        received,
-        schedule.frames * FRAME_LEN,
-        "replayed body length"
-    );
+    assert_eq!(received, case.body.len(), "replayed body length");
+    assert_eq!(arrivals.len(), expected.body.len(), "replayed frame count");
     let deviation: Duration = arrivals
         .windows(2)
-        .map(|pair| (pair[1] - pair[0]).abs_diff(schedule.gap))
+        .zip(&expected.body[1..])
+        .map(|(pair, frame)| (pair[1] - pair[0]).abs_diff(frame.tslf))
         .sum();
-    deviation / u32::try_from(schedule.frames - 1).expect("few frames")
+    deviation / u32::try_from(expected.body.len() - 1).expect("few frames")
 }
 
 fn bench_frame_gap(criterion: &mut Criterion) {
@@ -162,25 +200,19 @@ fn bench_frame_gap(criterion: &mut Criterion) {
         .enable_all()
         .build()
         .expect("tokio runtime");
-    let client = Client::builder()
+    let http1 = Client::builder()
         .http1_only()
         .no_proxy()
         .build()
-        .expect("http client");
-    let mock_dir = tempfile::tempdir().expect("mock dir");
-    let schedules = GAPS.map(|gap| FrameSchedule {
-        frames: FRAMES,
-        gap,
-    });
-    let format = Format::default();
-    for schedule in &schedules {
-        let path = mock_dir
-            .path()
-            .join(MockFileName::new(&schedule.give_id(), format));
-        let mock = serialize(schedule.give_exchange(), format).expect("mock serialized");
-        std::fs::write(path, mock).expect("mock written");
-    }
-    let server = ReplayServer::start(mock_dir.path(), format, &runtime, &client);
+        .expect("HTTP/1.1 client");
+    let http2 = Client::builder()
+        .http2_prior_knowledge()
+        .no_proxy()
+        .build()
+        .expect("HTTP/2 client");
+    let mock_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("benches/fixtures");
+    let cases = ReplayCase::load_all(&mock_dir);
+    let server = ReplayServer::start(&mock_dir, &runtime, &http1);
 
     let mut group = criterion.benchmark_group("replay_timing");
     group
@@ -190,14 +222,22 @@ fn bench_frame_gap(criterion: &mut Criterion) {
         .measurement_time(Duration::from_secs(60))
         .noise_threshold(0.10)
         .significance_level(0.01);
-    for schedule in &schedules {
-        let id = BenchmarkId::new("frame_gap", schedule.give_label());
-        group.bench_with_input(id, schedule, |bencher, schedule| {
+    for case in &cases {
+        let client = match case.exchange.request.parts.version {
+            VersionIR::Http11 => &http1,
+            VersionIR::Http2 => &http2,
+            version => panic!("unsupported benchmark request version: {version:?}"),
+        };
+        let request = case.build_request(client, &server.url);
+        let expected_headers = HeaderMap::from(case.exchange.response.parts.headers.clone());
+        let id = BenchmarkId::new("frame_gap", case.exchange.give_id().as_str());
+        group.bench_with_input(id, case, |bencher, case| {
             bencher.iter_custom(|requests| {
                 runtime.block_on(async {
                     let mut total = Duration::ZERO;
                     for _ in 0..requests {
-                        total += measure_gap_deviation(&client, &server.url, schedule).await;
+                        total +=
+                            measure_gap_deviation(client, &request, case, &expected_headers).await;
                     }
                     total
                 })

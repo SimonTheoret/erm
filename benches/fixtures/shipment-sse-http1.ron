@@ -1,0 +1,35 @@
+(
+    request: (
+        parts: (
+            method: Get,
+            version: Http11,
+            headers: ({
+                "accept": [Text("text/event-stream")],
+                "cache-control": [Text("no-cache")],
+                "last-event-id": [Text("903")],
+            }),
+            uri: "/v1/orders/ord_1048/events",
+        ),
+        body: Text(""),
+        delay: (secs: 0, nanos: 8000000),
+    ),
+    response: (
+        parts: (
+            url: ("https://shop.example.test/v1/orders/ord_1048/events"),
+            version: Http11,
+            headers: ({
+                "content-type": [Text("text/event-stream")],
+                "cache-control": [Text("no-cache")],
+            }),
+            status: (200),
+        ),
+        body: [
+            (content: Text(": shipment feed\nretry: 3000\n\n"), tslf: (secs: 0, nanos: 0)),
+            (content: Text("id: 904\nevent: shipment.updated\ndata: {\"order_id\":\"ord_1048\","), tslf: (secs: 0, nanos: 24000000)),
+            (content: Text("\"status\":\"packing\",\"facility\":\"YUL-02\"}\n\n"), tslf: (secs: 0, nanos: 3000000)),
+            (content: Text("id: 905\nevent: shipment.updated\ndata: {\"order_id\":\"ord_1048\",\"status\":\"label_created\",\"carrier\":\"parcel-post\"}\n\n"), tslf: (secs: 0, nanos: 44000000)),
+            (content: Text(": keep-alive\n\nid: 906\nevent: shipment.updated\ndata: {\"order_id\":\"ord_1048\",\"status\":\"ready_for_pickup\",\"dock\":4}\n\n"), tslf: (secs: 0, nanos: 71000000)),
+        ],
+    ),
+    id: (Text("shipment-sse-http1")),
+)

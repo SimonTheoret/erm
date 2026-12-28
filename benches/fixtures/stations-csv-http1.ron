@@ -1,0 +1,33 @@
+(
+    request: (
+        parts: (
+            method: Get,
+            version: Http11,
+            headers: ({
+                "accept": [Text("text/csv")],
+            }),
+            uri: "/observations.csv?units=metric",
+        ),
+        body: Text(""),
+        delay: (secs: 0, nanos: 2000000),
+    ),
+    response: (
+        parts: (
+            url: ("https://stations.example.test/observations.csv?units=metric"),
+            version: Http11,
+            headers: ({
+                "content-type": [Text("text/csv; charset=utf-8")],
+                "content-disposition": [Text("attachment; filename=\"observations.csv\"")],
+            }),
+            status: (200),
+        ),
+        body: [
+            (content: Text("station,temp_c,wind_kmh\r\n"), tslf: (secs: 0, nanos: 2000000)),
+            (content: Text("\"Montréal, QC\","), tslf: (secs: 0, nanos: 1000000)),
+            (content: Text("-4.3,12\r\n\"Québec, QC\",-8.1,\r\n"), tslf: (secs: 0, nanos: 1000000)),
+            (content: Text("\"St. John's, NL\",2.5,54\r\n"), tslf: (secs: 0, nanos: 18000000)),
+            (content: Text("\"Iqaluit, NU\",-23.7,19\r\n"), tslf: (secs: 0, nanos: 2000000)),
+        ],
+    ),
+    id: (Text("stations-csv-http1")),
+)

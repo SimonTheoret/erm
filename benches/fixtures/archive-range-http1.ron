@@ -1,0 +1,32 @@
+(
+    request: (
+        parts: (
+            method: Get,
+            version: Http11,
+            headers: ({
+                "accept": [Text("text/plain")],
+                "range": [Text("bytes=0-5,4091-4095")],
+            }),
+            uri: "/logs/build.txt",
+        ),
+        body: Text(""),
+        delay: (secs: 0, nanos: 3000000),
+    ),
+    response: (
+        parts: (
+            url: ("https://archive.example.test/logs/build.txt"),
+            version: Http11,
+            headers: ({
+                "content-type": [Text("multipart/byteranges; boundary=part42")],
+            }),
+            status: (206),
+        ),
+        body: [
+            (content: Text("--part42\r\nContent-Type: text/plain\r\nContent-Range: bytes 0-5/4096\r\n\r\n"), tslf: (secs: 0, nanos: 3000000)),
+            (content: Text("start\n\r\n"), tslf: (secs: 0, nanos: 1000000)),
+            (content: Text("--part42\r\nContent-Type: text/plain\r\nContent-Range: bytes 4091-4095/4096\r\n\r\ndone\n"), tslf: (secs: 0, nanos: 21000000)),
+            (content: Text("\r\n--part42--\r\n"), tslf: (secs: 0, nanos: 1000000)),
+        ],
+    ),
+    id: (Text("archive-range-http1")),
+)

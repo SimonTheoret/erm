@@ -1,0 +1,32 @@
+(
+    request: (
+        parts: (
+            method: Patch,
+            version: Http2,
+            headers: ({
+                "accept": [Text("application/cbor")],
+                "content-type": [Text("application/cbor")],
+            }),
+            uri: "/sensors/7",
+        ),
+        body: Bytes(b"\xa1\x66\x74\x61\x72\x67\x65\x74\x16"),
+        delay: (secs: 0, nanos: 1000000),
+    ),
+    response: (
+        parts: (
+            url: ("https://sensor.example.test/sensors/7"),
+            version: Http2,
+            headers: ({
+                "content-type": [Text("application/cbor")],
+            }),
+            status: (200),
+        ),
+        body: [
+            (content: Bytes(b"\xa3"), tslf: (secs: 0, nanos: 1000000)),
+            (content: Bytes(b"\x62\x69\x64\x07"), tslf: (secs: 0, nanos: 3000000)),
+            (content: Bytes(b"\x66\x74\x61\x72\x67\x65\x74\x16"), tslf: (secs: 0, nanos: 6000000)),
+            (content: Bytes(b"\x66\x6f\x6e\x6c\x69\x6e\x65\xf5"), tslf: (secs: 0, nanos: 1000000)),
+        ],
+    ),
+    id: (Text("sensor-cbor-http2")),
+)

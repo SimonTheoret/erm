@@ -1,0 +1,32 @@
+(
+    request: (
+        parts: (
+            method: Get,
+            version: Http2,
+            headers: ({
+                "accept": [Text("image/png")],
+            }),
+            uri: "/tiles/3/2/4.png",
+        ),
+        body: Text(""),
+        delay: (secs: 0, nanos: 5000000),
+    ),
+    response: (
+        parts: (
+            url: ("https://maps.example.test/tiles/3/2/4.png"),
+            version: Http2,
+            headers: ({
+                "content-type": [Text("image/png")],
+                "cache-control": [Text("public, max-age=86400")],
+                "etag": [Text("\"tile-3-2-4-v1\"")],
+            }),
+            status: (200),
+        ),
+        body: [
+            (content: Bytes(b"\x89PNG\x0d\x0a\x1a\x0a\x00\x00\x00\x0dIHDR\x00\x00\x00 \x00\x00\x00 \x08\x03\x00\x00\x00D\xa4\x8a\xc6"), tslf: (secs: 0, nanos: 1000000)),
+            (content: Bytes(b"\x00\x00\x00\x0fPLTE\xc6\xd8\xa4m\xa8\xd0\xf2\xe4\xbe\xb1\xbe\x99\xfb\xf7\xe9E\x15\xa2@\x00\x00\x00gIDATx\x9c\xb5\xd3Q\x0e\x800\x08\x03PT\xee\x7ff\xc7d\x09\xb8\x02\xd1i\x7f\xfb\xbe\x1a "), tslf: (secs: 0, nanos: 7000000)),
+            (content: Bytes(b"\xb2\xd9$\xbb\xcb\xdc\xd3\x02\xb8\xfao\xc0!y\x0e\xb4\xbf\x03f.\x81\x9a\x14\x88\x09@\x8b\x8a\x18\xa8I\x81\x98\x0e\x1a\x0c\x87\x1a\xc0\x1b\x0c\x8c\x01Cy\x83\x974\x06\x03cB0L\x06\xba)\xc0\x7f'\xf7\x16\xac?N\xfd\x9b5\x00\xa2\x04'\x19$\x055@\x07\x8d-\x00\x00\x00\x00IEND\xaeB\x60\x82"), tslf: (secs: 0, nanos: 2000000)),
+        ],
+    ),
+    id: (Text("tile-png-http2")),
+)

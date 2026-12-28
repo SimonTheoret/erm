@@ -1,0 +1,32 @@
+(
+    request: (
+        parts: (
+            method: Get,
+            version: Http2,
+            headers: ({
+                "accept": [Text("text/vtt")],
+            }),
+            uri: "/talks/72/subtitles.vtt",
+        ),
+        body: Text(""),
+        delay: (secs: 0, nanos: 2000000),
+    ),
+    response: (
+        parts: (
+            url: ("https://captions.example.test/talks/72/subtitles.vtt"),
+            version: Http2,
+            headers: ({
+                "content-type": [Text("text/vtt; charset=utf-8")],
+            }),
+            status: (200),
+        ),
+        body: [
+            (content: Text("WEBVTT\n\n"), tslf: (secs: 0, nanos: 2000000)),
+            (content: Text("00:00.000 --> 00:02.500\nBienvenue !\n\n"), tslf: (secs: 0, nanos: 24000000)),
+            (content: Text("00:02.500 --> 00:04.000\n"), tslf: (secs: 0, nanos: 2000000)),
+            (content: Text("ようこそ！\n\n"), tslf: (secs: 0, nanos: 1000000)),
+            (content: Text("00:04.000 --> 00:06.000\nWelcome!\n"), tslf: (secs: 0, nanos: 30000000)),
+        ],
+    ),
+    id: (Text("captions-vtt-http2")),
+)

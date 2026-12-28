@@ -1,0 +1,31 @@
+(
+    request: (
+        parts: (
+            method: Get,
+            version: Http11,
+            headers: ({
+                "accept": [Text("text/html")],
+            }),
+            uri: "/guide/v1/install",
+        ),
+        body: Text(""),
+        delay: (secs: 0, nanos: 4000000),
+    ),
+    response: (
+        parts: (
+            url: ("https://retired.example.test/guide/v1/install"),
+            version: Http11,
+            headers: ({
+                "content-type": [Text("text/html; charset=utf-8")],
+                "cache-control": [Text("public, max-age=3600")],
+            }),
+            status: (410),
+        ),
+        body: [
+            (content: Text("<!doctype html>\n<html lang=\"en\"><title>Guide retired</title>\n"), tslf: (secs: 0, nanos: 4000000)),
+            (content: Text("<h1>This guide has been retired</h1>\n"), tslf: (secs: 0, nanos: 7000000)),
+            (content: Text("<a href=\"/guide/latest/install\">Read the latest installation guide</a></html>\n"), tslf: (secs: 0, nanos: 4000000)),
+        ],
+    ),
+    id: (Text("retired-html-http1")),
+)

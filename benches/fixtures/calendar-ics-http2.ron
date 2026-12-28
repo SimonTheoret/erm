@@ -1,0 +1,32 @@
+(
+    request: (
+        parts: (
+            method: Post,
+            version: Http2,
+            headers: ({
+                "accept": [Text("text/calendar")],
+                "content-type": [Text("application/x-www-form-urlencoded")],
+            }),
+            uri: "/calendar/export",
+        ),
+        body: Text("event=42&timezone=UTC"),
+        delay: (secs: 0, nanos: 3000000),
+    ),
+    response: (
+        parts: (
+            url: ("https://calendar.example.test/calendar/export"),
+            version: Http2,
+            headers: ({
+                "content-type": [Text("text/calendar; charset=utf-8")],
+            }),
+            status: (200),
+        ),
+        body: [
+            (content: Text("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//Events//EN\r\n"), tslf: (secs: 0, nanos: 3000000)),
+            (content: Text("BEGIN:VEVENT\r\nUID:42@calendar.example.test\r\nDTSTAMP:20270101T120000Z\r\n"), tslf: (secs: 0, nanos: 3000000)),
+            (content: Text("DTSTART:20270210T160000Z\r\nDTEND:20270210T170000Z\r\nSUMMARY:Robotics workshop\r\n"), tslf: (secs: 0, nanos: 9000000)),
+            (content: Text("END:VEVENT\r\nEND:VCALENDAR\r\n"), tslf: (secs: 0, nanos: 3000000)),
+        ],
+    ),
+    id: (Text("calendar-ics-http2")),
+)
