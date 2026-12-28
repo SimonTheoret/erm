@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798434902241,
+  "lastUpdate": 1798434983947,
   "repoUrl": "https://github.com/SimonTheoret/erm",
   "entries": {
     "Replay timing": [
@@ -215,6 +215,42 @@ window.BENCHMARK_DATA = {
             "name": "replay_timing/frame_gap/10ms",
             "value": 1097058,
             "range": "± 25042",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "104704678+SimonTheoret@users.noreply.github.com",
+            "name": "Simon Théorêt",
+            "username": "SimonTheoret"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c8e9787ed6d37b6d48f809c7b47220cb4f6565b6",
+          "message": "Merge pull request #84 from SimonTheoret/ci-speed/windows-cache\n\nci: shrink the Windows build cache",
+          "timestamp": "2026-12-28T00:11:34-05:00",
+          "tree_id": "81c16749b058b58e310794cc70ee67c3633dfcb7",
+          "url": "https://github.com/SimonTheoret/erm/commit/c8e9787ed6d37b6d48f809c7b47220cb4f6565b6"
+        },
+        "date": 1798434983404,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "replay_timing/frame_gap/1ms",
+            "value": 1062819,
+            "range": "± 6944",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/10ms",
+            "value": 1112193,
+            "range": "± 29348",
             "unit": "ns/iter"
           }
         ]
