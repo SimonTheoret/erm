@@ -40,6 +40,9 @@ let
       ];
     };
     strictDeps = true;
+    # Only the test binaries skip fat LTO: the installed binary comes from the earlier buildPhase.
+    # erm-deps needs the same setting, or the tests would recompile every dependency.
+    preCheck = "export CARGO_PROFILE_RELEASE_LTO=false";
     cargoBuildExtraArgs =
       pkgs.lib.optionalString (features != [ ]) ("--features " + (pkgs.lib.strings.join "," features))
       + pkgs.lib.optionalString noDefaultFeature " --no-default-features";
