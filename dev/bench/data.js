@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798426589546,
+  "lastUpdate": 1798427022149,
   "repoUrl": "https://github.com/SimonTheoret/erm",
   "entries": {
     "Replay timing": [
@@ -35,6 +35,42 @@ window.BENCHMARK_DATA = {
             "name": "replay_timing/frame_gap/10ms",
             "value": 1092158,
             "range": "± 22653",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "104704678+SimonTheoret@users.noreply.github.com",
+            "name": "Simon Théorêt",
+            "username": "SimonTheoret"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "7cb8810538064573e72a4778ff86098d95dd9527",
+          "message": "Merge pull request #78 from SimonTheoret/ci/cargo-deny\n\nci: check dependencies with cargo-deny",
+          "timestamp": "2026-12-27T21:52:43-05:00",
+          "tree_id": "aa3eb79a78a517cca7c1b1495bc9cdac8cdd25ef",
+          "url": "https://github.com/SimonTheoret/erm/commit/7cb8810538064573e72a4778ff86098d95dd9527"
+        },
+        "date": 1798427021586,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "replay_timing/frame_gap/1ms",
+            "value": 1065474,
+            "range": "± 8211",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/10ms",
+            "value": 1094647,
+            "range": "± 27514",
             "unit": "ns/iter"
           }
         ]
