@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798433279877,
+  "lastUpdate": 1798434902241,
   "repoUrl": "https://github.com/SimonTheoret/erm",
   "entries": {
     "Replay timing": [
@@ -179,6 +179,42 @@ window.BENCHMARK_DATA = {
             "name": "replay_timing/frame_gap/10ms",
             "value": 1098635,
             "range": "± 24522",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "104704678+SimonTheoret@users.noreply.github.com",
+            "name": "Simon Théorêt",
+            "username": "SimonTheoret"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "5d25c0f61427151ce9889f1df737c03fe672e94d",
+          "message": "Merge pull request #83 from SimonTheoret/ci-speed/dependency-cache\n\nci: cache the compiled dependencies of the Nix packages",
+          "timestamp": "2026-12-28T00:09:52-05:00",
+          "tree_id": "37295a2ccccb3828b5ed262d01625a0269653198",
+          "url": "https://github.com/SimonTheoret/erm/commit/5d25c0f61427151ce9889f1df737c03fe672e94d"
+        },
+        "date": 1798434901656,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "replay_timing/frame_gap/1ms",
+            "value": 1068133,
+            "range": "± 8637",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/10ms",
+            "value": 1097058,
+            "range": "± 25042",
             "unit": "ns/iter"
           }
         ]
