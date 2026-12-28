@@ -88,11 +88,6 @@ jobs:
     name: cargo clippy
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env: &slim-build
-      # Backtraces need line tables only, and CI never rebuilds incrementally. Full
-      # debug info makes the cache slower to restore than the build it replaces.
-      CARGO_INCREMENTAL: 0
-      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - *checkout
       - *install-nix
@@ -106,9 +101,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: cargo-slim-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'flake.lock', 'rust-toolchain.toml') }}
-          restore-keys: cargo-slim-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
-      - run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command cargo clippy --workspace --all-targets --all-features
+          key: cargo-ci-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'flake.lock', 'rust-toolchain.toml') }}
+          restore-keys: cargo-ci-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
+      - run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command cargo clippy --profile ci --workspace --all-targets --all-features
       - &cargo-save
         name: Save Cargo build output
         if: github.ref == 'refs/heads/main' && steps.cargo.outputs.cache-hit != 'true'
@@ -121,16 +116,15 @@ jobs:
     name: cargo test
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env: *slim-build
     steps:
       - *checkout
       - *install-nix
       - *ci-shell-cache
       - *cargo-restore
       - name: Check independent builds and dependency boundaries
-        run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command just check-workspace
-      - run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command cargo test --workspace
-      - run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command cargo test --workspace --all-features
+        run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command just check-workspace ci
+      - run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command cargo test --profile ci --workspace
+      - run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command cargo test --profile ci --workspace --all-features
       - *cargo-save
 
   vet:
@@ -215,9 +209,8 @@ jobs:
         runner:
           - windows-latest
     env:
-      # Both only bloat the cache, which then takes longer to restore than the build.
-      CARGO_INCREMENTAL: "0"
-      CARGO_PROFILE_DEV_DEBUG: "0"
+      # This build-only job has no test backtraces to symbolize.
+      CARGO_PROFILE_CI_DEBUG: "0"
     steps:
       - *checkout
       - name: Install only the toolchain components that the build uses
@@ -236,10 +229,10 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: windows-build-${{ runner.arch }}-${{ env.RUSTC_VERSION }}-${{ hashFiles('Cargo.lock') }}
+          key: windows-ci-${{ runner.arch }}-${{ env.RUSTC_VERSION }}-${{ hashFiles('Cargo.lock') }}
       - uses: ./.github/actions/cargo-build
         with:
-          args: --workspace --all-targets
+          args: --profile ci --workspace --all-targets
       - name: Save Windows build output
         if: github.ref == 'refs/heads/main' && steps.windows.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

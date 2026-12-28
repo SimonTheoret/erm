@@ -10,11 +10,11 @@ format-check:
     shfmt --diff .
     ruff format --check .
 
-check-workspace:
+check-workspace profile="dev":
     #!/usr/bin/env bash
     set -euo pipefail
     check_crate() {
-        cargo check --locked -p "$1" --all-targets
+        cargo check --profile {{quote(profile)}} --locked -p "$1" --all-targets
         dependencies=$(cargo tree --locked -p "$1" --all-features --prefix none)
         if grep -E "^($2) v" <<< "$dependencies"; then
             echo "Unexpected dependency in $1" >&2
