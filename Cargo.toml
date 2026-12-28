@@ -59,6 +59,12 @@ tempfile.workspace = true
 test-case.workspace = true
 toml_edit = { version = "0.25.19", default-features = false, features = ["parse"] }
 
+# Keep source locations in CI backtraces without caching full debug info.
+[profile.ci]
+inherits = "dev"
+debug = "line-tables-only"
+incremental = false
+
 [profile.release]
 lto = "fat"
 

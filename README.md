@@ -23,3 +23,9 @@ Set log levels with `RUST_LOG`, in [`EnvFilter` syntax](https://docs.rs/tracing-
 | `erm_replay` | replaying recordings |
 
 The four share the global level: `--debug`, else a bare level such as `RUST_LOG=warn`, else info. A `<target>=<level>` directive changes only that crate, e.g. `RUST_LOG=info,erm=debug` for the binary. Without a bare level, as in `RUST_LOG=erm=debug`, dependencies such as `hyper` log nothing, as with plain `EnvFilter`.
+
+## Cargo profiles
+
+- **Development** — `cargo build` uses Cargo’s default `dev` profile. Local `cargo test` uses `test`, which inherits `dev`.
+- **CI** — `cargo test --profile ci --workspace` keeps debug assertions and source locations for backtraces, with incremental compilation disabled. Run `just check-workspace ci` for the same per-crate checks as CI.
+- **Release** — `cargo build --release` uses fat LTO. Nix package builds and their tests use this profile too.
