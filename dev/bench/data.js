@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798436363035,
+  "lastUpdate": 1798436853484,
   "repoUrl": "https://github.com/SimonTheoret/erm",
   "entries": {
     "Replay timing": [
@@ -395,6 +395,114 @@ window.BENCHMARK_DATA = {
             "name": "replay_timing/frame_gap/tile-png-http2",
             "value": 1083795,
             "range": "± 21632",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "104704678+SimonTheoret@users.noreply.github.com",
+            "name": "Simon Théorêt",
+            "username": "SimonTheoret"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a70fb838f438c32839d86d1fad528385491b0544",
+          "message": "Merge pull request #86 from SimonTheoret/ci-speed/package-tests-without-lto\n\nci: use a dedicated Cargo profile for workspace checks and builds",
+          "timestamp": "2026-12-28T00:28:45-05:00",
+          "tree_id": "00aa5387c350a514a41c6918aabbdabad12dd2be",
+          "url": "https://github.com/SimonTheoret/erm/commit/a70fb838f438c32839d86d1fad528385491b0544"
+        },
+        "date": 1798436853116,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "replay_timing/frame_gap/archive-range-http1",
+            "value": 1095073,
+            "range": "± 32509",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/calendar-ics-http2",
+            "value": 1092022,
+            "range": "± 23221",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/captions-vtt-http2",
+            "value": 1120562,
+            "range": "± 35344",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/inventory-xml-http2",
+            "value": 1102581,
+            "range": "± 38839",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/lookup-dns-http2",
+            "value": 1065427,
+            "range": "± 13506",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/order-json-http1",
+            "value": 1096864,
+            "range": "± 25631",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/queue-throttle-http1",
+            "value": 1147525,
+            "range": "± 43321",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/retired-html-http1",
+            "value": 1102525,
+            "range": "± 24285",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/scrape-metrics-http1",
+            "value": 1081558,
+            "range": "± 12688",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/sensor-cbor-http2",
+            "value": 1067976,
+            "range": "± 13610",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/shipment-sse-http1",
+            "value": 1097465,
+            "range": "± 53560",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/stations-csv-http1",
+            "value": 1103338,
+            "range": "± 20413",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/theme-css-http2",
+            "value": 1083555,
+            "range": "± 16355",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/tile-png-http2",
+            "value": 1097183,
+            "range": "± 22738",
             "unit": "ns/iter"
           }
         ]
