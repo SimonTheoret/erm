@@ -211,10 +211,12 @@
             ++ (with pkgs; [
               pkg-config
               cargo-audit
+              cargo-crev
               cargo-expand
               cargo-nextest
               cargo-insta
               cargo-outdated
+              cargo-vet
               udeps
               dive
               fd

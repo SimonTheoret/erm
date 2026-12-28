@@ -100,6 +100,36 @@ jobs:
       - run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command cargo test --workspace
       - run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command cargo test --workspace --all-features
 
+  vet:
+    name: cargo vet
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - *checkout
+      - *install-nix
+      - *devshell-cache
+      - *cargo-cache
+      - name: Check that every dependency is audited or exempted
+        run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command cargo vet --locked
+
+  crev:
+    name: cargo crev verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - *checkout
+      - *install-nix
+      - *devshell-cache
+      - *cargo-cache
+      - name: Check that no trusted reviewer rejects a dependency
+        run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command just crev
+
   windows-build:
     name: cargo build --workspace --all-targets (${{ matrix.runner }})
     needs: [fmt, actionlint, clippy, test]
