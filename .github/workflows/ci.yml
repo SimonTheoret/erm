@@ -237,16 +237,46 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
-      actions: write
+    env:
+      ERM_PACKAGE: aarch64-darwin.default
+      NIX_CONFIG: &build-inputs-config |
+        # Some inputs, such as the toolchain, opt out of substitution.
+        always-allow-substitutes = true
+        extra-substituters = file:///tmp/erm-build-inputs?trusted=1&priority=1
     steps:
       - *checkout
       - *install-nix
-      - name: Restore and save Nix store
-        uses: ./.github/actions/nix-cache
+      - &restore-build-inputs
+        name: Restore the build inputs of the package
+        id: build-inputs
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          name: ${{ github.job }}
-          hash: ${{ hashFiles('**/*.nix', '**/flake.lock', 'Cargo.lock', 'rust-toolchain.toml') }}
+          path: /tmp/erm-build-inputs
+          key: nix-build-inputs-${{ env.ERM_PACKAGE }}-${{ hashFiles('nix/erm.nix', '**/Cargo.toml', '.cargo/**', 'Cargo.lock', 'flake.lock', 'rust-toolchain.toml') }}
+          restore-keys: nix-build-inputs-${{ env.ERM_PACKAGE }}-
       - run: nix build --out-link result --print-build-logs .#packages.aarch64-darwin.default
+      # Only main saves: other branches would evict its caches.
+      - &export-build-inputs
+        name: Export the build inputs of the package
+        if: github.ref == 'refs/heads/main' && steps.build-inputs.outputs.cache-hit != 'true'
+        run: |
+          # Drop outdated inputs, and the directories the Nix daemon created as root.
+          sudo rm -rf /tmp/erm-build-inputs
+          mkdir -p /tmp/erm-build-inputs/nar
+          store='file:///tmp/erm-build-inputs?compression=zstd&parallel-compression=true'
+          nix copy --to "$store" ".#packages.$ERM_PACKAGE.inputDerivation"
+          nix flake archive --to "$store"
+          # Leave out what cache.nixos.org serves as fast. Identical paths share one archive.
+          cd /tmp/erm-build-inputs
+          grep -l '^Sig: cache.nixos.org-1:' ./*.narinfo | xargs -r rm
+          find nar -type f | grep -vxFf <(sed -n 's/^URL: //p' ./*.narinfo) | xargs -r rm
+      - &save-build-inputs
+        name: Save the build inputs of the package
+        if: github.ref == 'refs/heads/main' && steps.build-inputs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/erm-build-inputs
+          key: ${{ steps.build-inputs.outputs.cache-primary-key }}
 
   # cargo-dependencies:
   #   name: Cargo dependencies are current
@@ -291,9 +321,13 @@ jobs:
             runner: ubuntu-26.04
           - system: aarch64-linux
             runner: ubuntu-26.04-arm
+    env:
+      ERM_PACKAGE: ${{ matrix.system }}.default
+      NIX_CONFIG: *build-inputs-config
     steps:
       - *checkout
       - *install-nix
+      - *restore-build-inputs
       - run: nix build --no-link --print-build-logs .#checks.${{ matrix.system }}.process-integration
 
   package:
@@ -311,22 +345,16 @@ jobs:
             runner: ubuntu-26.04
           - system: aarch64-linux
             runner: ubuntu-26.04-arm
+    env:
+      ERM_PACKAGE: ${{ matrix.system }}.${{ matrix.package }}
+      NIX_CONFIG: *build-inputs-config
     steps:
       - *checkout
       - *install-nix
-      # - &package-cache
-      #   name: Restore and save Nix store
-      #   uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
-      #   with:
-      #     primary-key: nix-${{ matrix.package }}-${{ matrix.system }}-${{ hashFiles('**/*.nix', '**/flake.lock', 'Cargo.lock', 'rust-toolchain.toml') }}
-      #     restore-prefixes-first-match: nix-${{ matrix.package }}-${{ matrix.system }}-
-      #     gc-max-store-size-linux: 1G
-      #     purge: true
-      #     purge-prefixes: nix-${{ matrix.package }}-${{ matrix.system }}-
-      #     purge-created: 3600
-      #     purge-last-accessed: P1DT12H
-      #     purge-primary-key: never
+      - *restore-build-inputs
       - run: nix build --out-link result --print-build-logs .#packages.${{ matrix.system }}.${{ matrix.package }}
+      - *export-build-inputs
+      - *save-build-inputs
       - name: Audit compiled ERM dependencies
         run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#audit --command cargo audit bin result/bin/erm
 
@@ -355,7 +383,7 @@ jobs:
   #   steps:
   #     - *checkout
   #     - *install-nix
-  #     - *package-cache
+  #     - *restore-build-inputs
   #     - run: nix build --no-link --print-build-logs .#checks.${{ matrix.system }}.${{ matrix.check }}
   #     - name: Explore random echo cases
   #       if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -369,9 +397,13 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy: *linux-systems
+    env:
+      ERM_PACKAGE: ${{ matrix.system }}.static
+      NIX_CONFIG: *build-inputs-config
     steps:
       - *checkout
       - *install-nix
+      - *restore-build-inputs
       - uses: ./.github/actions/docker-image
         with:
           system: ${{ matrix.system }}
