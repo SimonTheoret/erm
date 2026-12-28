@@ -31,7 +31,13 @@ let
   };
 
   # Only the artifact selected below is evaluated and built.
-  cargoArtifacts = craneLib.buildDepsOnly commonArgs;
+  cargoArtifacts = craneLib.buildDepsOnly (
+    commonArgs
+    // {
+      # Crane also runs `cargo check` here, but most of its output is useless to `cargo build`.
+      cargoCheckCommand = "true";
+    }
+  );
 in
 {
   erm = craneLib.buildPackage (
