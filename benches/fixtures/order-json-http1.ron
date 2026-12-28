@@ -1,0 +1,34 @@
+(
+    request: (
+        parts: (
+            method: Post,
+            version: Http11,
+            headers: ({
+                "accept": [Text("application/json")],
+                "content-type": [Text("application/json")],
+                "idempotency-key": [Text("order-20261227-1048")],
+            }),
+            uri: "/v1/orders",
+        ),
+        body: Text(r#"{"customer_id":"cus_3081","currency":"CAD","items":[{"sku":"TRAIL-MUG","quantity":2},{"sku":"FIELD-NOTEBOOK","quantity":1}],"shipping":{"postal_code":"H2X 1Y4","country":"CA"}}"#),
+        delay: (secs: 0, nanos: 18000000),
+    ),
+    response: (
+        parts: (
+            url: ("https://shop.example.test/v1/orders"),
+            version: Http11,
+            headers: ({
+                "content-type": [Text("application/json; charset=utf-8")],
+                "location": [Text("/v1/orders/ord_1048")],
+                "cache-control": [Text("no-store")],
+            }),
+            status: (201),
+        ),
+        body: [
+            (content: Text(r#"{"id":"ord_1048","status":"accepted","currency":"CAD","items":["#), tslf: (secs: 0, nanos: 1000000)),
+            (content: Text(r#"{"sku":"TRAIL-MUG","quantity":2,"unit_price_minor":1899},{"sku":"FIELD-NOTEBOOK","quantity":1,"unit_price_minor":750}"#), tslf: (secs: 0, nanos: 4000000)),
+            (content: Text(r#"],"subtotal_minor":4548,"shipping_minor":699,"total_minor":5247,"links":{"shipment":"/v1/orders/ord_1048/events"}}"#), tslf: (secs: 0, nanos: 2000000)),
+        ],
+    ),
+    id: (Text("order-json-http1")),
+)

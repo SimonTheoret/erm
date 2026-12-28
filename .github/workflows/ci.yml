@@ -112,6 +112,8 @@ jobs:
         run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command just check-workspace
       - run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command cargo test --workspace
       - run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command cargo test --workspace --all-features
+      - name: Smoke test the replay benchmark fixtures
+        run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command cargo test --locked --bench replay_timing
 
   vet:
     name: cargo vet

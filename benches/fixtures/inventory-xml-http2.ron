@@ -1,0 +1,34 @@
+(
+    request: (
+        parts: (
+            method: Get,
+            version: Http2,
+            headers: ({
+                "accept": [Text("application/xml")],
+                "accept-language": [Text("en-CA")],
+            }),
+            uri: "/v2/warehouses/yul-02/inventory?category=camping",
+        ),
+        body: Text(""),
+        delay: (secs: 0, nanos: 12000000),
+    ),
+    response: (
+        parts: (
+            url: ("https://inventory.example.test/v2/warehouses/yul-02/inventory?category=camping"),
+            version: Http2,
+            headers: ({
+                "content-type": [Text("application/xml; charset=utf-8")],
+                "cache-control": [Text("private, max-age=30")],
+                "etag": [Text("\"yul-02-761\"")],
+            }),
+            status: (200),
+        ),
+        body: [
+            (content: Text("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<inventory warehouse=\"yul-02\" revision=\"761\">\n"), tslf: (secs: 0, nanos: 2000000)),
+            (content: Text("  <item sku=\"TRAIL-MUG\"><name>Steel trail mug</name><available>148</available><reserved>12</reserved></item>\n"), tslf: (secs: 0, nanos: 6000000)),
+            (content: Text("  <item sku=\"TENT-2P\"><name>Two-person tent</name><available>9</available><reserved>3</reserved></item>\n  <item sku=\"LANTERN-USB\"><name>Camp lantern &amp; charger</name><available>42</available><reserved>5</reserved></item>\n"), tslf: (secs: 0, nanos: 13000000)),
+            (content: Text("</inventory>\n"), tslf: (secs: 0, nanos: 3000000)),
+        ],
+    ),
+    id: (Text("inventory-xml-http2")),
+)
