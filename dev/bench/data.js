@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798432423133,
+  "lastUpdate": 1798433279877,
   "repoUrl": "https://github.com/SimonTheoret/erm",
   "entries": {
     "Replay timing": [
@@ -143,6 +143,42 @@ window.BENCHMARK_DATA = {
             "name": "replay_timing/frame_gap/10ms",
             "value": 1076535,
             "range": "± 22799",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "104704678+SimonTheoret@users.noreply.github.com",
+            "name": "Simon Théorêt",
+            "username": "SimonTheoret"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "7750a4c3ee5f56742f011908cf065f5d96cfd3ce",
+          "message": "Merge pull request #82 from SimonTheoret/ci-speed/lean-nix-package\n\nbuild(nix): build the ERM packages with fewer inputs",
+          "timestamp": "2026-12-27T23:43:21-05:00",
+          "tree_id": "6d6d7028c9d9708c8d5ea46b6e01b0cddd4be00d",
+          "url": "https://github.com/SimonTheoret/erm/commit/7750a4c3ee5f56742f011908cf065f5d96cfd3ce"
+        },
+        "date": 1798433279618,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "replay_timing/frame_gap/1ms",
+            "value": 1082501,
+            "range": "± 8387",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/10ms",
+            "value": 1098635,
+            "range": "± 24522",
             "unit": "ns/iter"
           }
         ]
