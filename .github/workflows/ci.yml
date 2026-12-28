@@ -215,20 +215,38 @@ jobs:
       matrix:
         runner:
           - windows-latest
+    env:
+      # Both only bloat the cache, which then takes longer to restore than the build.
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - *checkout
-      - name: Restore and save Cargo build output
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Install only the toolchain components that the build uses
+        shell: bash
+        run: |
+          channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+          rustup toolchain install "$channel" --profile minimal --no-self-update
+          version=$(rustc "+$channel" -vV | sed -n 's/^release: //p')
+          [[ -n $version ]]
+          printf '%s\n' "RUSTUP_TOOLCHAIN=$channel" "RUSTC_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Restore Windows build output
+        id: windows
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
+          path: &windows-paths |
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: cargo-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'flake.lock', 'rust-toolchain.toml') }}
-          restore-keys: cargo-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
+          key: windows-build-${{ runner.arch }}-${{ env.RUSTC_VERSION }}-${{ hashFiles('Cargo.lock') }}
       - uses: ./.github/actions/cargo-build
         with:
           args: --workspace --all-targets
+      - name: Save Windows build output
+        if: github.ref == 'refs/heads/main' && steps.windows.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *windows-paths
+          key: ${{ steps.windows.outputs.cache-primary-key }}
 
   macos-build:
     name: nix package (aarch64-darwin)
