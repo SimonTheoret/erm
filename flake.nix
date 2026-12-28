@@ -250,6 +250,7 @@
             ]
             ++ (with pkgs; [
               cargo-crev
+              cargo-deny
               cargo-vet
               fd
               just
@@ -260,6 +261,17 @@
           };
           devShells.actionlint = pkgs.mkShellNoCC {
             packages = [ pkgs.actionlint ];
+          };
+          devShells.coverage = pkgs.mkShell {
+            packages = [
+              (pkgs.rust-bin.fromRustupToolchain {
+                inherit ((builtins.fromTOML (builtins.readFile ./rust-toolchain.toml)).toolchain) channel profile;
+                components = [ "llvm-tools-preview" ];
+              })
+              pkgs.cargo-llvm-cov
+              pkgs.just
+              pkgs.python315
+            ];
           };
           # cargo-audit runs cargo. Without the toolchain that built ERM here, the
           # runner's rustup would download another copy.
