@@ -1,0 +1,26 @@
+name: Build the Docker image
+description: Build the image with Nix, check that it runs, and save it as a tarball.
+
+inputs:
+  system:
+    description: Nix system of the image, which the runner must match.
+    required: true
+  output:
+    description: Path of the tarball to write.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Build, check, and save the image
+      shell: bash
+      env:
+        SYSTEM: ${{ inputs.system }}
+        OUTPUT: ${{ inputs.output }}
+      run: |
+        nix build --out-link image --print-build-logs ".#packages.$SYSTEM.dockerImage"
+        image_ref=$(docker load --input image | sed -n 's/^Loaded image: //p')
+        [[ -n $image_ref ]]
+        # The image is tagged name:version, and --version prints "name version".
+        test "$(docker run --rm "$image_ref" --version)" = "${image_ref/:/ }"
+        cp image "$OUTPUT"
