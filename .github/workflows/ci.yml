@@ -326,7 +326,6 @@ jobs:
 
   process-integration:
     name: process integration test (${{ matrix.system }})
-    needs: package
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy: &linux-systems
@@ -408,7 +407,6 @@ jobs:
 
   docker-image:
     name: docker image (${{ matrix.system }})
-    needs: package
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy: *linux-systems
