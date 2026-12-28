@@ -18,6 +18,8 @@ replay/matching exists as a library function but is not called from the request 
 - `cargo build --all-targets` — a plain `cargo build` does not compile test modules, so it will not
   catch a broken test call site.
 - `cargo clippy --all-targets --all-features` — lint; treat warnings as things to fix.
+- `cargo deny --workspace --locked check` — check dependency advisories, licenses, bans, and sources
+  against `deny.toml`; CI runs it too.
 - `cargo fmt --check` — check formatting (`rustfmt.toml` sets `reorder_imports = true`; stable
   rustfmt will warn about `format_code_in_doc_comments` being unstable — that warning is expected
   and the command still succeeds).

@@ -212,6 +212,7 @@
               pkg-config
               cargo-audit
               cargo-crev
+              cargo-deny
               cargo-expand
               cargo-nextest
               cargo-insta
