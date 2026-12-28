@@ -23,7 +23,15 @@ let
       maintainers = [ "simon.theoret99@gmail.com" ];
     };
 
-    src = craneLib.cleanCargoSource ../.;
+    # cleanCargoSource keeps every TOML file, so editing ruff.toml or supply-chain/ would rebuild ERM.
+    src = pkgs.lib.fileset.toSource {
+      root = ../.;
+      fileset = pkgs.lib.fileset.unions [
+        (craneLib.fileset.cargoTomlAndLock ../.)
+        (pkgs.lib.fileset.maybeMissing ../.cargo)
+        (craneLib.fileset.rust ../.)
+      ];
+    };
     strictDeps = true;
     cargoBuildExtraArgs =
       pkgs.lib.optionalString (features != [ ]) ("--features " + (pkgs.lib.strings.join "," features))
