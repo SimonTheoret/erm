@@ -14,11 +14,21 @@ use ir::{ERM_HEADER_NAME, Exchange, Format, VersionIR, deserialize, sanitize_hea
 use reqwest::{Client, Request};
 use tokio::runtime::Runtime;
 
-const FIXTURES: [&str; 4] = [
+const FIXTURES: [&str; 14] = [
     "order-json-http1",
     "inventory-xml-http2",
     "tile-png-http2",
     "shipment-sse-http1",
+    "stations-csv-http1",
+    "lookup-dns-http2",
+    "archive-range-http1",
+    "captions-vtt-http2",
+    "retired-html-http1",
+    "calendar-ics-http2",
+    "queue-throttle-http1",
+    "theme-css-http2",
+    "sensor-cbor-http2",
+    "scrape-metrics-http1",
 ];
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(10);
 const STARTUP_POLL: Duration = Duration::from_millis(20);

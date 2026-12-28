@@ -1,0 +1,32 @@
+(
+    request: (
+        parts: (
+            method: Post,
+            version: Http2,
+            headers: ({
+                "accept": [Text("application/dns-message")],
+                "content-type": [Text("application/dns-message")],
+            }),
+            uri: "/dns-query",
+        ),
+        body: Bytes(b"\x00\x00\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x03\x61\x70\x69\x07\x65\x78\x61\x6d\x70\x6c\x65\x04\x74\x65\x73\x74\x00\x00\x01\x00\x01"),
+        delay: (secs: 0, nanos: 1000000),
+    ),
+    response: (
+        parts: (
+            url: ("https://lookup.example.test/dns-query"),
+            version: Http2,
+            headers: ({
+                "content-type": [Text("application/dns-message")],
+                "cache-control": [Text("max-age=60")],
+            }),
+            status: (200),
+        ),
+        body: [
+            (content: Bytes(b"\x00\x00\x81\x80\x00\x01\x00\x01\x00\x00\x00\x00"), tslf: (secs: 0, nanos: 1000000)),
+            (content: Bytes(b"\x03\x61\x70\x69\x07\x65\x78\x61\x6d\x70\x6c\x65\x04\x74\x65\x73\x74\x00\x00\x01\x00\x01"), tslf: (secs: 0, nanos: 2000000)),
+            (content: Bytes(b"\xc0\x0c\x00\x01\x00\x01\x00\x00\x00\x3c\x00\x04\xc0\x00\x02\x2a"), tslf: (secs: 0, nanos: 1000000)),
+        ],
+    ),
+    id: (Text("lookup-dns-http2")),
+)

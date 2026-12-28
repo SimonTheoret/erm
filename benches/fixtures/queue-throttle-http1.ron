@@ -1,0 +1,31 @@
+(
+    request: (
+        parts: (
+            method: Delete,
+            version: Http11,
+            headers: ({
+                "accept": [Text("text/plain")],
+            }),
+            uri: "/queue/jobs/931",
+        ),
+        body: Text(""),
+        delay: (secs: 0, nanos: 1000000),
+    ),
+    response: (
+        parts: (
+            url: ("https://queue.example.test/queue/jobs/931"),
+            version: Http11,
+            headers: ({
+                "content-type": [Text("text/plain; charset=utf-8")],
+                "retry-after": [Text("30")],
+                "cache-control": [Text("no-store")],
+            }),
+            status: (429),
+        ),
+        body: [
+            (content: Text("Cancellation limit reached. "), tslf: (secs: 0, nanos: 1000000)),
+            (content: Text("Retry in 30 seconds.\n"), tslf: (secs: 0, nanos: 12000000)),
+        ],
+    ),
+    id: (Text("queue-throttle-http1")),
+)

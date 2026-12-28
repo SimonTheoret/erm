@@ -1,0 +1,35 @@
+(
+    request: (
+        parts: (
+            method: Get,
+            version: Http11,
+            headers: ({
+                "accept": [Text("text/plain")],
+            }),
+            uri: "/metrics",
+        ),
+        body: Text(""),
+        delay: (secs: 0, nanos: 1000000),
+    ),
+    response: (
+        parts: (
+            url: ("https://scrape.example.test/metrics"),
+            version: Http11,
+            headers: ({
+                "content-type": [Text("text/plain; version=0.0.4; charset=utf-8")],
+            }),
+            status: (200),
+        ),
+        body: [
+            (content: Text("# HELP tasks_total Tasks processed by outcome.\n"), tslf: (secs: 0, nanos: 1000000)),
+            (content: Text("# TYPE tasks_total counter\n"), tslf: (secs: 0, nanos: 1000000)),
+            (content: Text("tasks_total{result=\"ok\"} 38109\n"), tslf: (secs: 0, nanos: 1000000)),
+            (content: Text("tasks_total{result=\"failed\"} 17\n"), tslf: (secs: 0, nanos: 1000000)),
+            (content: Text("# HELP workers Active workers by pool.\n"), tslf: (secs: 0, nanos: 16000000)),
+            (content: Text("# TYPE workers gauge\n"), tslf: (secs: 0, nanos: 2000000)),
+            (content: Text("workers{pool=\"fast\"} 12\n"), tslf: (secs: 0, nanos: 2000000)),
+            (content: Text("workers{pool=\"slow\"} 3\n"), tslf: (secs: 0, nanos: 2000000)),
+        ],
+    ),
+    id: (Text("scrape-metrics-http1")),
+)
