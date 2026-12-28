@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798427022149,
+  "lastUpdate": 1798427054195,
   "repoUrl": "https://github.com/SimonTheoret/erm",
   "entries": {
     "Replay timing": [
@@ -71,6 +71,42 @@ window.BENCHMARK_DATA = {
             "name": "replay_timing/frame_gap/10ms",
             "value": 1094647,
             "range": "± 27514",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "104704678+SimonTheoret@users.noreply.github.com",
+            "name": "Simon Théorêt",
+            "username": "SimonTheoret"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "402fb0cf884601beae1815160f1cc3c0cec1428c",
+          "message": "Merge pull request #79 from SimonTheoret/ci/cancel-outdated-runs\n\nci: cancel outdated workflow runs",
+          "timestamp": "2026-12-27T21:53:43-05:00",
+          "tree_id": "1fdf296efde08d22815eb68b52827e1cacc14736",
+          "url": "https://github.com/SimonTheoret/erm/commit/402fb0cf884601beae1815160f1cc3c0cec1428c"
+        },
+        "date": 1798427053844,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "replay_timing/frame_gap/1ms",
+            "value": 1062610,
+            "range": "± 6797",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/10ms",
+            "value": 1098036,
+            "range": "± 22889",
             "unit": "ns/iter"
           }
         ]
