@@ -7,7 +7,14 @@
   noDefaultFeature ? false,
 }:
 let
-  toolchain = p: p.rust-bin.fromRustupToolchainFile ../rust-toolchain.toml;
+  devToolchain = (fromTOML (builtins.readFile ../rust-toolchain.toml)).toolchain;
+  # The build needs only cargo and rustc, not the components and targets developers use.
+  toolchain =
+    p:
+    p.rust-bin.fromRustupToolchain {
+      inherit (devToolchain) channel profile;
+      targets = pkgs.lib.optional static pkgs.pkgsStatic.stdenv.hostPlatform.rust.rustcTarget;
+    };
   craneLibDynamic = (crane.mkLib pkgs).overrideToolchain toolchain;
   craneLibStatic = (crane.mkLib pkgs.pkgsStatic).overrideToolchain toolchain;
   craneLib = if static then craneLibStatic else craneLibDynamic;
