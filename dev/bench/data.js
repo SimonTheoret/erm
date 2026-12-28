@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798434983947,
+  "lastUpdate": 1798435047817,
   "repoUrl": "https://github.com/SimonTheoret/erm",
   "entries": {
     "Replay timing": [
@@ -251,6 +251,42 @@ window.BENCHMARK_DATA = {
             "name": "replay_timing/frame_gap/10ms",
             "value": 1112193,
             "range": "± 29348",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "104704678+SimonTheoret@users.noreply.github.com",
+            "name": "Simon Théorêt",
+            "username": "SimonTheoret"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "cb1920b8a8e028e6ff7269058c4cf318332cc887",
+          "message": "Merge pull request #85 from SimonTheoret/ci-speed/parallel-jobs\n\nci: run package, image and integration jobs in parallel",
+          "timestamp": "2026-12-28T00:12:12-05:00",
+          "tree_id": "a47487a9336e2b82502dab4ee36e3b686c8985d8",
+          "url": "https://github.com/SimonTheoret/erm/commit/cb1920b8a8e028e6ff7269058c4cf318332cc887"
+        },
+        "date": 1798435047374,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "replay_timing/frame_gap/1ms",
+            "value": 1067541,
+            "range": "± 7250",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/10ms",
+            "value": 1082755,
+            "range": "± 20489",
             "unit": "ns/iter"
           }
         ]
