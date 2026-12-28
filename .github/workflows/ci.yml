@@ -88,35 +88,50 @@ jobs:
     name: cargo clippy
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env: &slim-build
+      # Backtraces need line tables only, and CI never rebuilds incrementally. Full
+      # debug info makes the cache slower to restore than the build it replaces.
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - *checkout
       - *install-nix
       - *ci-shell-cache
-      - &cargo-cache
-        name: Restore and save Cargo build output
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - &cargo-restore
+        name: Restore Cargo build output
+        id: cargo
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
+          path: &cargo-paths |
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: cargo-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'flake.lock', 'rust-toolchain.toml') }}
-          restore-keys: cargo-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
+          key: cargo-slim-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'flake.lock', 'rust-toolchain.toml') }}
+          restore-keys: cargo-slim-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
       - run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command cargo clippy --workspace --all-targets --all-features
+      - &cargo-save
+        name: Save Cargo build output
+        if: github.ref == 'refs/heads/main' && steps.cargo.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *cargo-paths
+          key: ${{ steps.cargo.outputs.cache-primary-key }}
 
   test:
     name: cargo test
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env: *slim-build
     steps:
       - *checkout
       - *install-nix
       - *ci-shell-cache
-      - *cargo-cache
+      - *cargo-restore
       - name: Check independent builds and dependency boundaries
         run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command just check-workspace
       - run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command cargo test --workspace
       - run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command cargo test --workspace --all-features
+      - *cargo-save
 
   vet:
     name: cargo vet
@@ -202,7 +217,15 @@ jobs:
           - windows-latest
     steps:
       - *checkout
-      - *cargo-cache
+      - name: Restore and save Cargo build output
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'flake.lock', 'rust-toolchain.toml') }}
+          restore-keys: cargo-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
       - uses: ./.github/actions/cargo-build
         with:
           args: --workspace --all-targets
