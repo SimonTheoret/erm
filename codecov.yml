@@ -1,0 +1,6 @@
+coverage:
+  status:
+    project:
+      default:
+        # Property-based and timing-dependent tests move the total slightly between runs.
+        threshold: 1%
