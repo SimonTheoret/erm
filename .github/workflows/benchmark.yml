@@ -1,0 +1,42 @@
+name: Benchmark
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  replay-timing:
+    name: replay timing
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      # Pushes main's results to the benchmark-data branch.
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - name: Run the benchmark
+        shell: bash # Enables pipefail, so a failed benchmark fails the step.
+        run: cargo bench --locked --bench replay_timing -- --output-format bencher | tee output.txt
+      - name: Compare with main
+        uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc # v1.22.2
+        with:
+          name: Replay timing
+          tool: cargo
+          output-file-path: output.txt
+          gh-pages-branch: benchmark-data
+          github-token: ${{ github.token }}
+          auto-push: ${{ github.event_name == 'push' }}
+          alert-threshold: "115%"
+          fail-on-alert: true
+          summary-always: true
