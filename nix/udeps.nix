@@ -5,7 +5,7 @@
   pkgs,
 }:
 let
-  rust = pkgs.rust-bin.selectLatestNightlyWith (toolchain: toolchain.default);
+  rust = pkgs.rust-bin.selectLatestNightlyWith (toolchain: toolchain.minimal);
 
 in
 pkgs.writeShellApplication {
