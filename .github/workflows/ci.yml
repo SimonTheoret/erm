@@ -49,15 +49,11 @@ jobs:
     name: actionlint
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: read
-      actions: write
     steps:
       - *checkout
       - *install-nix
-      - *devshell-cache
       - name: Lint GitHub Actions workflows
-        run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command actionlint -color
+        run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#actionlint --command actionlint -color
 
   cargo-deny:
     name: cargo deny
@@ -292,9 +288,6 @@ jobs:
     needs: [fmt, actionlint, clippy, test]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
-    permissions:
-      contents: read
-      actions: write
     strategy:
       fail-fast: false
       matrix:
@@ -308,7 +301,6 @@ jobs:
     steps:
       - *checkout
       - *install-nix
-      - *devshell-cache
       # - &package-cache
       #   name: Restore and save Nix store
       #   uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
@@ -323,7 +315,7 @@ jobs:
       #     purge-primary-key: never
       - run: nix build --out-link result --print-build-logs .#packages.${{ matrix.system }}.${{ matrix.package }}
       - name: Audit compiled ERM dependencies
-        run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command cargo audit bin result/bin/erm
+        run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#audit --command cargo audit bin result/bin/erm
 
   # integration:
   #   name: ${{ matrix.check }} test (${{ matrix.system }})
