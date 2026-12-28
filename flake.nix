@@ -33,6 +33,15 @@
           overlays = [ (import rust-overlay) ];
           pkgs = import nixpkgs { inherit system overlays; };
           rust = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
+          # The pinned compiler without the editor components and musl targets.
+          rustCi = pkgs.rust-bin.fromRustupToolchain {
+            inherit ((builtins.fromTOML (builtins.readFile ./rust-toolchain.toml)).toolchain) channel;
+            profile = "minimal";
+            components = [
+              "clippy"
+              "rustfmt"
+            ];
+          };
           udeps = ((import ./nix/udeps.nix) { inherit pkgs; });
           erm =
             ((import ./nix/erm.nix) {
@@ -232,6 +241,33 @@
               ty
             ]);
             RUSTC_WRAPPER = "sccache";
+          };
+          # Only what the CI jobs run, so a runner downloads little. Jobs that need
+          # no Rust toolchain have their own shell.
+          devShells.ci = pkgs.mkShell {
+            packages = [
+              rustCi
+            ]
+            ++ (with pkgs; [
+              cargo-crev
+              cargo-vet
+              fd
+              just
+              pkg-config
+              ruff
+              shfmt
+            ]);
+          };
+          devShells.actionlint = pkgs.mkShellNoCC {
+            packages = [ pkgs.actionlint ];
+          };
+          # cargo-audit runs cargo. Without the toolchain that built ERM here, the
+          # runner's rustup would download another copy.
+          devShells.audit = pkgs.mkShellNoCC {
+            packages = [
+              rust
+              pkgs.cargo-audit
+            ];
           };
         }
       );
