@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798427054195,
+  "lastUpdate": 1798432423133,
   "repoUrl": "https://github.com/SimonTheoret/erm",
   "entries": {
     "Replay timing": [
@@ -107,6 +107,42 @@ window.BENCHMARK_DATA = {
             "name": "replay_timing/frame_gap/10ms",
             "value": 1098036,
             "range": "± 22889",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "104704678+SimonTheoret@users.noreply.github.com",
+            "name": "Simon Théorêt",
+            "username": "SimonTheoret"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "f61ad262ca93313617deec843ea94bdaea058ced",
+          "message": "Merge pull request #81 from SimonTheoret/ci-speed/small-shells-and-caches\n\nci: use small dev shells and caches written only on main",
+          "timestamp": "2026-12-27T23:29:16-05:00",
+          "tree_id": "523520ab3d952e5078a9f3047d2900e2c377730b",
+          "url": "https://github.com/SimonTheoret/erm/commit/f61ad262ca93313617deec843ea94bdaea058ced"
+        },
+        "date": 1798432422666,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "replay_timing/frame_gap/1ms",
+            "value": 1072044,
+            "range": "± 6789",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/10ms",
+            "value": 1076535,
+            "range": "± 22799",
             "unit": "ns/iter"
           }
         ]
