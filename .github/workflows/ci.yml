@@ -36,135 +36,136 @@ jobs:
           persist-credentials: false
       - &install-nix
         uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
-      - &devshell-cache
-        name: Restore and save Nix store
-        uses: ./.github/actions/nix-cache
+      # Only one job on main writes this cache: pull requests can restore main's.
+      - &ci-shell-cache
+        name: Restore the CI shell
+        id: ci-shell
+        uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
         with:
-          name: devshell
-          hash: ${{ hashFiles('**/*.nix', '**/flake.lock', 'rust-toolchain.toml') }}
+          primary-key: nix-ci-shell-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.nix', '**/flake.lock', 'rust-toolchain.toml') }}
+          restore-prefixes-first-match: nix-ci-shell-${{ runner.os }}-${{ runner.arch }}-
+          save: ${{ github.ref == 'refs/heads/main' && github.job == 'fmt' }}
+          gc-max-store-size-linux: 0
+          purge: ${{ github.ref == 'refs/heads/main' && github.job == 'fmt' }}
+          purge-prefixes: nix-ci-shell-${{ runner.os }}-${{ runner.arch }}-
+          purge-created: 3600
+          purge-last-accessed: P1DT12H
+          purge-primary-key: never
+      # Collecting garbage before the save would drop the flake inputs, and every job
+      # would download Nixpkgs again.
+      - name: Keep flake inputs in the cached store
+        if: github.ref == 'refs/heads/main' && steps.ci-shell.outputs.hit-primary-key != 'true'
+        run: |
+          nix flake archive --json | jq -r '.. | objects | .path? // empty' | sort -u |
+            while read -r path; do
+              nix-store --realise --add-root "$RUNNER_TEMP/flake-inputs/$(basename "$path")" "$path"
+            done
       - name: Verify Rust, Nix, and shell formatting
-        run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command just format-check
+        run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command just format-check
 
   actionlint:
     name: actionlint
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: read
-      actions: write
     steps:
       - *checkout
       - *install-nix
-      - *devshell-cache
       - name: Lint GitHub Actions workflows
-        run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command actionlint -color
+        run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#actionlint --command actionlint -color
 
   cargo-deny:
     name: cargo deny
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: read
-      actions: write
     steps:
       - *checkout
       - *install-nix
-      - *devshell-cache
+      - *ci-shell-cache
       - name: Check dependency advisories, licenses, bans, and sources
-        run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command cargo deny --workspace --locked check
+        run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command cargo deny --workspace --locked check
 
   clippy:
     name: cargo clippy
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    permissions:
-      contents: read
-      actions: write
+    env: &slim-build
+      # Backtraces need line tables only, and CI never rebuilds incrementally. Full
+      # debug info makes the cache slower to restore than the build it replaces.
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - *checkout
       - *install-nix
-      - *devshell-cache
-      - &cargo-cache
-        name: Restore and save Cargo build output
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - *ci-shell-cache
+      - &cargo-restore
+        name: Restore Cargo build output
+        id: cargo
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
+          path: &cargo-paths |
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: cargo-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'flake.lock', 'rust-toolchain.toml') }}
-          restore-keys: cargo-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
-      - run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command cargo clippy --workspace --all-targets --all-features
+          key: cargo-slim-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'flake.lock', 'rust-toolchain.toml') }}
+          restore-keys: cargo-slim-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
+      - run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command cargo clippy --workspace --all-targets --all-features
+      - &cargo-save
+        name: Save Cargo build output
+        if: github.ref == 'refs/heads/main' && steps.cargo.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *cargo-paths
+          key: ${{ steps.cargo.outputs.cache-primary-key }}
 
   test:
     name: cargo test
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    permissions:
-      contents: read
-      actions: write
+    env: *slim-build
     steps:
       - *checkout
       - *install-nix
-      - *devshell-cache
-      - *cargo-cache
+      - *ci-shell-cache
+      - *cargo-restore
       - name: Check independent builds and dependency boundaries
-        run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command just check-workspace
-      - run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command cargo test --workspace
-      - run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command cargo test --workspace --all-features
+        run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command just check-workspace
+      - run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command cargo test --workspace
+      - run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command cargo test --workspace --all-features
+      - *cargo-save
 
   vet:
     name: cargo vet
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions:
-      contents: read
-      actions: write
     steps:
       - *checkout
       - *install-nix
-      - *devshell-cache
-      - *cargo-cache
+      - *ci-shell-cache
       - name: Check that every dependency is audited or exempted
-        run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command cargo vet --locked
+        run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command cargo vet --locked
 
   crev:
     name: cargo crev verify
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions:
-      contents: read
-      actions: write
     steps:
       - *checkout
       - *install-nix
-      - *devshell-cache
-      - *cargo-cache
+      - *ci-shell-cache
       - name: Check that no trusted reviewer rejects a dependency
-        run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command just crev
+        run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command just crev
 
   coverage:
     name: coverage
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    permissions:
-      contents: read
-      actions: write
     steps:
       - *checkout
       - *install-nix
-      - *devshell-cache
-      # Cache only downloads: the instrumented build would crowd out the other jobs' caches.
-      - name: Restore and save Cargo downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-          key: cargo-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: cargo-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
+      # Holds most of the coverage shell too: Nix fetches only LLVM tools and Python.
+      - *ci-shell-cache
       - name: Measure Rust and process integration test coverage
-        run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command just coverage
+        run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#coverage --command just coverage
       - name: Write job summary
         run: |
           {
@@ -216,7 +217,15 @@ jobs:
           - windows-latest
     steps:
       - *checkout
-      - *cargo-cache
+      - name: Restore and save Cargo build output
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'flake.lock', 'rust-toolchain.toml') }}
+          restore-keys: cargo-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-
       - uses: ./.github/actions/cargo-build
         with:
           args: --workspace --all-targets
@@ -250,7 +259,7 @@ jobs:
   #   steps:
   #     - *checkout
   #     - *install-nix
-  #     - *devshell-cache
+  #     - *ci-shell-cache
   #     - name: Check direct dependency versions
   #       run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command cargo outdated --root-deps-only --exit-code 1
   #     - name: Show warning
@@ -292,9 +301,6 @@ jobs:
     needs: [fmt, actionlint, clippy, test]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
-    permissions:
-      contents: read
-      actions: write
     strategy:
       fail-fast: false
       matrix:
@@ -308,7 +314,6 @@ jobs:
     steps:
       - *checkout
       - *install-nix
-      - *devshell-cache
       # - &package-cache
       #   name: Restore and save Nix store
       #   uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
@@ -323,7 +328,7 @@ jobs:
       #     purge-primary-key: never
       - run: nix build --out-link result --print-build-logs .#packages.${{ matrix.system }}.${{ matrix.package }}
       - name: Audit compiled ERM dependencies
-        run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command cargo audit bin result/bin/erm
+        run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#audit --command cargo audit bin result/bin/erm
 
   # integration:
   #   name: ${{ matrix.check }} test (${{ matrix.system }})

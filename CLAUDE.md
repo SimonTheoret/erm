@@ -43,6 +43,8 @@ replay/matching exists as a library function but is not called from the request 
   includes `cargo-nextest`, `cargo-insta`, `cargo-expand`, and `gdb`. It sets
   `RUSTC_WRAPPER=sccache`, so compiled crates are cached in `~/.cache/sccache` across checkouts and
   worktrees (`sccache --show-stats` shows hits).
+  CI jobs use the smaller `.#ci`, `.#coverage`, `.#actionlint` and `.#audit` shells: add a tool there too when a CI
+  job needs it.
 - `nix build` builds the statically linked release binary; `nix build .#dockerImage` builds the
   container image.
 - `.github/workflows/ci.yml` runs formatting, Clippy, tests, `cargo vet`, `just crev`, compilation, Nix packaging, and the
