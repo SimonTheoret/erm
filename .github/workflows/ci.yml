@@ -54,6 +54,20 @@ jobs:
       - name: Lint GitHub Actions workflows
         run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command actionlint -color
 
+  cargo-deny:
+    name: cargo deny
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - *checkout
+      - *install-nix
+      - *devshell-cache
+      - name: Check dependency advisories, licenses, bans, and sources
+        run: nix develop --profile "$RUNNER_TEMP/dev-shell" --command cargo deny --workspace --locked check
+
   clippy:
     name: cargo clippy
     runs-on: ubuntu-latest
