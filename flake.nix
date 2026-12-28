@@ -32,7 +32,6 @@
           inherit (manifest.package) name version;
           overlays = [ (import rust-overlay) ];
           pkgs = import nixpkgs { inherit system overlays; };
-          rust = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
           # The pinned compiler without the editor components and musl targets.
           rustCi = pkgs.rust-bin.fromRustupToolchain {
             inherit ((builtins.fromTOML (builtins.readFile ./rust-toolchain.toml)).toolchain) channel;
@@ -42,30 +41,9 @@
               "rustfmt"
             ];
           };
-          udeps = ((import ./nix/udeps.nix) { inherit pkgs; });
-          erm =
-            ((import ./nix/erm.nix) {
-              inherit pkgs crane;
-              static = false;
-            }).erm;
-          ermStatic =
-            ((import ./nix/erm.nix) {
-              inherit pkgs crane;
-              static = true;
-            }).erm;
-          ermSlimStatic =
-            ((import ./nix/erm.nix) {
-              inherit pkgs crane;
-              static = true;
-              features = [ ];
-            }).erm;
-          ermSlim =
-            ((import ./nix/erm.nix) {
-              inherit pkgs crane;
-              static = false;
-              features = [ ];
-            }).erm;
-
+          package = args: (import ./nix/erm.nix ({ inherit pkgs crane; } // args)).erm;
+          erm = package { };
+          ermStatic = package { static = true; };
           integrationTest = import ./tests/integration {
             inherit pkgs;
             erm = erm;
@@ -74,113 +52,36 @@
             inherit pkgs;
             erm = ermStatic;
           };
-          healthcheckBusyBox =
-            (pkgs.pkgsStatic.busybox.override {
-              enableMinimal = true;
-              enableAppletSymlinks = false;
-              extraConfig = ''
-                CONFIG_BUSYBOX y
-                CONFIG_SH_IS_ASH n
-                CONFIG_SH_IS_NONE y
-                CONFIG_WGET y
-              '';
-            }).overrideAttrs
-              {
-                postInstall = "";
-                separateDebugInfo = false;
-                stripAllList = [ "bin" ];
-              };
         in
         {
-          packages.default = erm;
-          packages.static = ermStatic;
-          packages.slim = ermSlim;
-          packages.slimStatic = ermSlimStatic;
-
-          packages.dockerImage = pkgs.pkgsStatic.dockerTools.buildLayeredImage {
-            name = "${name}";
-            tag = "${version}";
-            contents = [
-              pkgs.dockerTools.caCertificates
-              ermStatic
-            ];
-
-            config = {
-              Entrypoint = [
-                "${pkgs.lib.getExe ermStatic}"
-              ];
-              # A single-applet BusyBox executable runs wget directly.
-              Healthcheck.Test = [
-                "CMD"
-                (pkgs.lib.getExe healthcheckBusyBox)
-                "-q"
-                "-Y"
-                "off"
-                "-O"
-                "/dev/null"
-                "http://127.0.0.1:4321/__health"
-              ];
-              # Docker stores health check durations in nanoseconds.
-              Healthcheck.StartPeriod = 30 * 1000000000;
-              Healthcheck.StartInterval = 1000000000;
-              Healthcheck.Interval = 5 * 1000000000;
+          packages = {
+            default = erm;
+            static = ermStatic;
+            slim = package { features = [ ]; };
+            slimStatic = package {
+              features = [ ];
+              static = true;
+            };
+            dockerImage = import ./nix/docker.nix {
+              inherit
+                pkgs
+                name
+                version
+                ermStatic
+                ;
             };
           };
-
           formatter = pkgs.nixfmt;
-
-          checks = {
-            python-lint =
-              let
-                echoPython = pkgs.python3.withPackages (ps: [ ps.requests ]);
-                echoTarget = "py" + pkgs.lib.replaceStrings [ "." ] [ "" ] pkgs.python3.pythonVersion;
-                sources = pkgs.lib.fileset.toSource {
-                  root = ./.;
-                  fileset = pkgs.lib.fileset.unions [
-                    ./ruff.toml
-                    ./ty.toml
-                    (pkgs.lib.fileset.fileFilter (file: file.hasExt "py") ./.)
-                  ];
-                };
-              in
-              pkgs.runCommand "erm-python-lint"
-                {
-                  nativeBuildInputs = [
-                    pkgs.ruff
-                    pkgs.ty
-                  ];
-                }
-                ''
-                  cd ${sources}
-                  # Run every tool, so one build reports every problem.
-                  status=0
-                  ruff check --no-cache . || status=1
-                  ruff format --no-cache --check . || status=1
-                  ty check --error-on-warning || status=1
-                  ty check --error-on-warning --python ${echoPython} \
-                    --python-version ${pkgs.python3.pythonVersion} tests/integration/echo.py || status=1
-                  grep -qF '"tests/integration/echo.py" = "${echoTarget}"' ruff.toml || {
-                    echo "ruff.toml must target ${echoTarget} for echo.py, like the NixOS VM's Python"
-                    status=1
-                  }
-                  [ "$status" = 0 ]
-                  touch "$out"
-                '';
-          }
-          // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-            process-integration =
-              pkgs.runCommand "erm-process-integration"
-                {
-                  nativeBuildInputs = [ pkgs.python315 ];
-                  ERM_BINARY = pkgs.lib.getExe erm;
-                  SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
-                }
-                ''
-                  python3 -B -m unittest discover -v -s ${./tests/integration}
-                  touch "$out"
-                '';
-            integration = integrationTest;
-            integration-static = integrationTestStatic;
+          devShells = import ./nix/devshells.nix { inherit pkgs rustCi; };
+          checks = import ./nix/checks.nix {
+            inherit
+              pkgs
+              crane
+              rustCi
+              erm
+              integrationTest
+              integrationTestStatic
+              ;
           };
 
           apps = pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
@@ -212,76 +113,6 @@
               type = "app";
               program = "${integrationTest.driverInteractive}/bin/nixos-test-driver";
             };
-          };
-          devShells.default = pkgs.mkShell {
-            buildInputs = [
-              rust
-            ]
-            ++ (with pkgs; [
-              pkg-config
-              cargo-audit
-              cargo-crev
-              cargo-deny
-              cargo-expand
-              cargo-nextest
-              cargo-insta
-              cargo-llvm-cov
-              cargo-outdated
-              cargo-vet
-              udeps
-              dive
-              fd
-              gdb
-              just
-              shfmt
-              actionlint
-              sccache
-              python315
-              ruff
-              ty
-            ]);
-            RUSTC_WRAPPER = "sccache";
-          };
-          # Only what the CI jobs run, so a runner downloads little. Jobs that need
-          # no Rust toolchain have their own shell.
-          devShells.ci = pkgs.mkShell {
-            packages = [
-              rustCi
-            ]
-            ++ (with pkgs; [
-              cargo-crev
-              cargo-deny
-              cargo-vet
-              fd
-              just
-              pkg-config
-              ruff
-              shfmt
-            ]);
-          };
-          devShells.actionlint = pkgs.mkShellNoCC {
-            packages = [ pkgs.actionlint ];
-          };
-          devShells.coverage = pkgs.mkShell {
-            packages = [
-              (pkgs.rust-bin.fromRustupToolchain {
-                inherit ((builtins.fromTOML (builtins.readFile ./rust-toolchain.toml)).toolchain) channel profile;
-                components = [ "llvm-tools-preview" ];
-              })
-              pkgs.cargo-llvm-cov
-              pkgs.just
-              pkgs.python315
-            ];
-          };
-          # cargo-audit runs cargo. Without the toolchain that built ERM here, the
-          # runner's rustup would download another copy.
-          devShells.audit = pkgs.mkShellNoCC {
-            packages = [
-              (pkgs.rust-bin.fromRustupToolchain {
-                inherit ((builtins.fromTOML (builtins.readFile ./rust-toolchain.toml)).toolchain) channel profile;
-              })
-              pkgs.cargo-audit
-            ];
           };
         }
       );

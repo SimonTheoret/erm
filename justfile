@@ -1,12 +1,12 @@
 format:
     cargo fmt --all
-    fd --extension nix --type file --exec-batch nix fmt -- {}
+    fd --extension nix --type file --exec-batch nixfmt {}
     shfmt --write .
     ruff format .
 
 format-check:
     cargo fmt --all --check
-    fd --extension nix --type file --exec-batch nix fmt -- --check {}
+    fd --extension nix --type file --exec-batch nixfmt --check {}
     shfmt --diff .
     ruff format --check .
 
