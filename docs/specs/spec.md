@@ -55,7 +55,7 @@ When replaying, ERM loads the in-memory storage from the filesystem storage at s
 | `matches` must not touch the disk. | At startup, Replaying loads every exchange into an in-memory map keyed by `id`. |
 | The format must be replaceable. | Format features of `erm-ir` compile in formats, and the configuration selects one. |
 | Both modes must agree on the format and the file names. | `erm-ir` holds `Format`, `serialize`, `deserialize`, `MockFileName`, and `STAGING_DIR`, and both mode crates use them. |
-| The rest of ERM must not depend on storage internals. | Each mode crate keeps its storage trait and implementation private. `just check-workspace` fails CI when a crate depends on one it must not. |
+| The rest of ERM must not depend on storage internals. | Each mode crate keeps its storage trait and implementation private. `just workspace` fails CI when a crate depends on one it must not. |
 | Bad state must not go unnoticed. | ERM exits with an error on a failed write or a corrupted file. |
 
 ## 5. Building block view

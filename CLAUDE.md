@@ -12,6 +12,8 @@ replay/matching exists as a library function but is not called from the request 
 
 ## Commands
 
+- `just all` — run the checks, through the flake if Nix is installed, except `integration`, `coverage` and `crev`;
+  `just <check>` runs one.
 - `cargo test` — run all tests: unit tests in `src/matching.rs` and a proptest RON round-trip test
   in `src/ir.rs`. `tests/` exists but is empty; there is no integration suite.
 - `cargo test <name>` — run a single test by substring match (e.g. `cargo test matching::`).
