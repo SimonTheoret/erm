@@ -1,6 +1,6 @@
-{ pkgs, sourcesOf }:
+{ pkgs }:
 pkgs.runCommand "erm-ruff" { nativeBuildInputs = [ pkgs.ruff ]; } ''
-  cd ${sourcesOf "py"}
+  cd ${../..}
   # Run both, so one build reports every problem.
   status=0
   ruff check --no-cache . || status=1

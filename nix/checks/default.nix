@@ -37,25 +37,13 @@ let
     }
   );
   testedDeps = craneLib.buildDepsOnly (args // { cargoBuildCommand = "true"; });
-
-  # The files with the extension, and the configuration of the Python linters.
-  sourcesOf =
-    extension:
-    lib.fileset.toSource {
-      inherit root;
-      fileset = lib.fileset.unions [
-        (root + "/ruff.toml")
-        (root + "/ty.toml")
-        (lib.fileset.fileFilter (file: file.hasExt extension) root)
-      ];
-    };
 in
 {
   fmt = import ./fmt.nix { inherit craneLib args; };
-  nixfmt = import ./nixfmt.nix { inherit pkgs sourcesOf; };
+  nixfmt = import ./nixfmt.nix { inherit pkgs; };
   shfmt = import ./shfmt.nix { inherit pkgs; };
-  ruff = import ./ruff.nix { inherit pkgs sourcesOf; };
-  ty = import ./ty.nix { inherit pkgs sourcesOf; };
+  ruff = import ./ruff.nix { inherit pkgs; };
+  ty = import ./ty.nix { inherit pkgs; };
   actionlint = import ./actionlint.nix { inherit pkgs; };
   clippy = import ./clippy.nix {
     inherit craneLib args;
