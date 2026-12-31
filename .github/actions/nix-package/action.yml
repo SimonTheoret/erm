@@ -25,8 +25,12 @@ runs:
         store='file:///tmp/erm-build-inputs?compression=zstd&parallel-compression=true'
         nix copy --to "$store" ".#packages.$ERM_PACKAGE.inputDerivation"
         nix flake archive --to "$store"
-        # Leave out what cache.nixos.org serves as fast. Identical paths share one archive.
-        cd /tmp/erm-build-inputs
+    # Leave out what cache.nixos.org serves as fast. Identical paths share one archive.
+    - name: Prune the build inputs of the package
+      if: github.ref == 'refs/heads/main' && steps.build-inputs.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: /tmp/erm-build-inputs
+      run: |
         grep -l '^Sig: cache.nixos.org-1:' ./*.narinfo | xargs -r rm
         find nar -type f | grep -vxFf <(sed -n 's/^URL: //p' ./*.narinfo) | xargs -r rm
     - name: Save the build inputs of the package
