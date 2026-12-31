@@ -3,13 +3,15 @@
   crane,
   toolchains,
   features ? [ "json" ],
-  static ? false,
+  # Package set of the platform ERM runs on, e.g. pkgs.pkgsStatic or one of pkgs.pkgsCross.
+  targetPkgs ? pkgs,
   auditable ? true,
   noDefaultFeature ? false,
 }:
 let
-  buildPkgs = if static then pkgs.pkgsStatic else pkgs;
-  craneLib = (crane.mkLib buildPkgs).overrideToolchain (toolchains.release buildPkgs);
+  craneLib = (crane.mkLib targetPkgs).overrideToolchain (toolchains.release targetPkgs);
+
+  inherit (targetPkgs.stdenv.hostPlatform) isWindows;
 
   metadata = craneLib.crateNameFromCargoToml { cargoToml = ../Cargo.toml; };
   name = metadata.pname;
@@ -35,6 +37,10 @@ let
     cargoBuildExtraArgs =
       pkgs.lib.optionalString (features != [ ]) ("--features " + (pkgs.lib.strings.join "," features))
       + pkgs.lib.optionalString noDefaultFeature " --no-default-features";
+  }
+  // pkgs.lib.optionalAttrs isWindows {
+    # aws-lc-sys includes sched.h, which winpthreads provides.
+    buildInputs = [ targetPkgs.windows.pthreads ];
   };
 
   # Only the artifact selected below is evaluated and built.
@@ -52,7 +58,7 @@ in
       inherit cargoArtifacts;
       doCheck = true;
       nativeCheckInputs = [ pkgs.cacert ];
-      postInstall = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+      postInstall = pkgs.lib.optionalString targetPkgs.stdenv.hostPlatform.isLinux ''
         ${pkgs.binutils}/bin/strip --strip-unneeded "$out/bin/${name}"
       '';
       installCheckPhase = ''
@@ -62,6 +68,18 @@ in
       '';
     }
     // commonArgs
+    // pkgs.lib.optionalAttrs isWindows {
+      # Windows provides these DLLs. Users would lack any other.
+      postFixup = ''
+        imports=$($OBJDUMP -p "$out/bin/${name}.exe" | sed -n 's/^.*DLL Name: //p')
+        test -n "$imports"
+        systemDlls='(advapi32|bcryptprimitives|crypt32|kernel32|msvcrt|ntdll|oleaut32|ws2_32|api-ms-win-.*)\.dll'
+        if grep -vixE "$systemDlls" <<< "$imports"; then
+          echo "${name}.exe needs the DLLs above, which Windows may lack." >&2
+          exit 1
+        fi
+      '';
+    }
     // pkgs.lib.optionalAttrs auditable {
       nativeBuildInputs = [ pkgs.cargo-auditable ];
       cargoBuildCommand = ''cargo auditable build --profile "$CARGO_PROFILE"'';
