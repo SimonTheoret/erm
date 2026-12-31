@@ -6,8 +6,10 @@
   static ? false,
   auditable ? true,
   noDefaultFeature ? false,
+  macosWithoutNix ? false,
 }:
 let
+  oldestMacosVersion = "11.0";
   buildPkgs = if static then pkgs.pkgsStatic else pkgs;
   craneLib = (crane.mkLib buildPkgs).overrideToolchain (toolchains.release buildPkgs);
 
@@ -35,6 +37,10 @@ let
     cargoBuildExtraArgs =
       pkgs.lib.optionalString (features != [ ]) ("--features " + (pkgs.lib.strings.join "," features))
       + pkgs.lib.optionalString noDefaultFeature " --no-default-features";
+  }
+  // pkgs.lib.optionalAttrs macosWithoutNix {
+    RUSTFLAGS = "-C link-arg=-Wl,-dead_strip_dylibs";
+    postPatch = "export MACOSX_DEPLOYMENT_TARGET=${oldestMacosVersion}";
   };
 
   # Only the artifact selected below is evaluated and built.
@@ -60,6 +66,12 @@ in
         runHook preInstallCheck
         actual=$("$out/bin/${name}" --version)
         test "$actual" = "${name} ${version}"
+      ''
+      + pkgs.lib.optionalString macosWithoutNix ''
+        PATH=${pkgs.llvm}/bin:$PATH bash ${../scripts/check-macos-binary.sh} \
+          "$out/bin/${name}" ${oldestMacosVersion}
+      ''
+      + ''
         runHook postInstallCheck
       '';
     }
