@@ -36,12 +36,13 @@ craneLib.mkCargoDerivation (
     );
     doInstallCargoArtifacts = false;
     buildPhaseCargoCommand = ''
-      cp -r ${../../tests} tests
+      mkdir -p tests
+      cp -r --no-preserve=mode ${../../tests}/. tests
       ${script}
     '';
     installPhaseCommand = ''
       mkdir "$out"
-      cp -r "''${CARGO_TARGET_DIR:-target/coverage}"/{summary.txt,lcov.info,html} "$out"
+      cp -r target/coverage/{summary.txt,lcov.info,html} "$out"
     '';
   }
 )

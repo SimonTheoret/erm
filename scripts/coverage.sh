@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Write the text, LCOV, and HTML coverage of the Rust and process integration tests.
 # Usage: coverage.sh [--dependencies-only]
-# CARGO_TARGET_DIR (default: target/coverage) receives summary.txt, lcov.info, and html/.
+# target/coverage receives summary.txt, lcov.info, and html/.
 set -euo pipefail
-export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target/coverage}"
+# Ignore an inherited target directory: this script deletes the old report.
+export CARGO_TARGET_DIR="$PWD/target/coverage"
 coverage_env=$(cargo llvm-cov show-env --sh)
 eval "$coverage_env"
 
