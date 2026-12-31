@@ -35,7 +35,7 @@
           toolchains = import ./nix/toolchains.nix { inherit (pkgs) lib; };
           package = args: (import ./nix/erm.nix ({ inherit pkgs crane toolchains; } // args)).erm;
           erm = package { };
-          ermStatic = package { static = true; };
+          ermStatic = package { targetPkgs = pkgs.pkgsStatic; };
           integrationTest = import ./tests/integration {
             inherit pkgs;
             erm = erm;
@@ -52,7 +52,7 @@
             slim = package { features = [ ]; };
             slimStatic = package {
               features = [ ];
-              static = true;
+              targetPkgs = pkgs.pkgsStatic;
             };
           }
           // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {

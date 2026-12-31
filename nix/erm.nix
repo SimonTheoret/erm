@@ -3,13 +3,13 @@
   crane,
   toolchains,
   features ? [ "json" ],
-  static ? false,
+  # Package set of the platform ERM runs on, e.g. pkgs.pkgsStatic.
+  targetPkgs ? pkgs,
   auditable ? true,
   noDefaultFeature ? false,
 }:
 let
-  buildPkgs = if static then pkgs.pkgsStatic else pkgs;
-  craneLib = (crane.mkLib buildPkgs).overrideToolchain (toolchains.release buildPkgs);
+  craneLib = (crane.mkLib targetPkgs).overrideToolchain (toolchains.release targetPkgs);
 
   metadata = craneLib.crateNameFromCargoToml { cargoToml = ../Cargo.toml; };
   name = metadata.pname;
@@ -52,7 +52,7 @@ in
       inherit cargoArtifacts;
       doCheck = true;
       nativeCheckInputs = [ pkgs.cacert ];
-      postInstall = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+      postInstall = pkgs.lib.optionalString targetPkgs.stdenv.hostPlatform.isLinux ''
         ${pkgs.binutils}/bin/strip --strip-unneeded "$out/bin/${name}"
       '';
       installCheckPhase = ''
