@@ -33,26 +33,15 @@ in
     ]);
     RUSTC_WRAPPER = "sccache";
   };
-  # Only what the CI jobs run, so a runner downloads little. Jobs that need
-  # no Rust toolchain have their own shell.
-  ci = pkgs.mkShell {
-    packages = [
-      (toolchains.ci pkgs)
-    ]
-    ++ (with pkgs; [
+  # For the CI jobs that need the network. cache.nixos.org has all of it, unlike our toolchain.
+  online = pkgs.mkShellNoCC {
+    packages = with pkgs; [
+      cargo
       cargo-crev
       cargo-deny
-      cargo-vet
-      fd
       just
-      pkg-config
-      ruff
-      shfmt
-      nixfmt
-    ]);
-  };
-  actionlint = pkgs.mkShellNoCC {
-    packages = [ pkgs.actionlint ];
+      rustc
+    ];
   };
   # cargo-audit runs cargo. Without the toolchain that built ERM here, the
   # runner's rustup would download another copy.

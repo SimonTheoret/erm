@@ -9,7 +9,7 @@ nix_system := arch() + "-" + if os() == "macos" { "darwin" } else { os() }
 nix := "nix --extra-experimental-features 'nix-command flakes'"
 nix_build := nix + " build --print-build-logs"
 # Runs a tool that needs the network, which a flake check cannot use.
-online := if env("IN_NIX_SHELL", "") != "" { "" } else if has_nix == "true" { nix + " develop .#ci --command" } else { "" }
+online := if env("IN_NIX_SHELL", "") != "" { "" } else if has_nix == "true" { nix + " develop .#online --command" } else { "" }
 
 [private]
 default:

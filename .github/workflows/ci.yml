@@ -54,10 +54,7 @@ jobs:
     steps:
       - *checkout
       - *install-nix
-      - uses: ./.github/actions/ci-shell
-        with:
-          save: ${{ matrix.tool == 'advisories' }}
-      - run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command just ${{ matrix.tool }}
+      - run: nix develop .#online --command just ${{ matrix.tool }}
 
   coverage:
     name: coverage
