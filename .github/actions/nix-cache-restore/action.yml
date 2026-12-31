@@ -1,0 +1,32 @@
+name: Restore build inputs
+description: Restore main's cached inputs of a flake output, as a local Nix binary cache.
+
+inputs:
+  target:
+    description: Fully qualified flake attribute, including system.
+    required: true
+
+outputs:
+  key:
+    description: Exact key for these inputs.
+    value: ${{ steps.restore.outputs.cache-primary-key }}
+  status:
+    description: exact, fallback (inputs of another commit), or miss.
+    value: ${{ steps.restore.outputs.cache-hit == 'true' && 'exact' || steps.restore.outputs.cache-matched-key && 'fallback' || 'miss' }}
+
+runs:
+  using: composite
+  steps:
+    - name: Name the cache
+      id: scope
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+      run: echo "prefix=nix-build-inputs-${TARGET#packages.}-" >> "$GITHUB_OUTPUT"
+    - name: Restore build inputs
+      id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: /tmp/erm-build-inputs
+        key: ${{ steps.scope.outputs.prefix }}${{ hashFiles(startsWith(inputs.target, 'checks.') && 'nix/checks/**' || 'nix/erm.nix', 'nix/toolchains.nix', '**/Cargo.toml', '.cargo/**', 'Cargo.lock', 'flake.lock', 'rust-toolchain.toml') }}
+        restore-keys: ${{ steps.scope.outputs.prefix }}

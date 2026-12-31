@@ -1,0 +1,8 @@
+name: Audit the binary
+description: Check the dependencies embedded in result/bin/erm against the current advisories.
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: nix develop .#audit --command cargo audit bin result/bin/erm

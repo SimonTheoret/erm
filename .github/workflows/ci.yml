@@ -35,12 +35,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - &install-nix
-        uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
+      - &nix-setup
+        uses: ./.github/actions/nix-setup
       - uses: ./.github/actions/nix-build
         with:
           target: checks.x86_64-linux.${{ matrix.check }}
           cache: ${{ contains(fromJSON('["clippy", "workspace", "test"]'), matrix.check) }}
+          # Both need only the metadata of the dependencies.
+          cache-target: ${{ matrix.check == 'workspace' && 'checks.x86_64-linux.clippy' || '' }}
 
   # These need the network, so they cannot be flake checks.
   dependencies:
@@ -53,7 +55,7 @@ jobs:
         tool: [advisories, crev]
     steps:
       - *checkout
-      - *install-nix
+      - *nix-setup
       - run: nix develop .#online --command just ${{ matrix.tool }}
 
   coverage:
@@ -62,7 +64,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - *checkout
-      - *install-nix
+      - *nix-setup
       - uses: ./.github/actions/nix-build
         with:
           target: checks.x86_64-linux.coverage
@@ -122,7 +124,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - *checkout
-      - *install-nix
+      - *nix-setup
       - uses: ./.github/actions/nix-build
         with:
           target: packages.aarch64-darwin.default
@@ -142,14 +144,13 @@ jobs:
             runner: ubuntu-26.04-arm
     steps:
       - *checkout
-      - *install-nix
+      - *nix-setup
       - uses: ./.github/actions/nix-build
         with:
           target: packages.${{ matrix.system }}.default
       - name: Process integration tests
         run: nix build --no-link -L .#checks.${{ matrix.system }}.process-integration
-      - name: Audit compiled ERM dependencies
-        run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#audit --command cargo audit bin result/bin/erm
+      - uses: ./.github/actions/audit-binary
 
   docker-image:
     name: nix static package and Docker image (${{ matrix.system }})
@@ -158,12 +159,11 @@ jobs:
     strategy: *linux-systems
     steps:
       - *checkout
-      - *install-nix
+      - *nix-setup
       - uses: ./.github/actions/nix-build
         with:
           target: packages.${{ matrix.system }}.static
-      - name: Audit compiled ERM dependencies
-        run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#audit --command cargo audit bin result/bin/erm
+      - uses: ./.github/actions/audit-binary
       - uses: ./.github/actions/docker-image
         with:
           system: ${{ matrix.system }}
