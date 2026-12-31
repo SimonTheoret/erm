@@ -1,23 +1,15 @@
 {
   pkgs,
   crane,
+  toolchains,
   features ? [ "json" ],
   static ? false,
   auditable ? true,
   noDefaultFeature ? false,
 }:
 let
-  devToolchain = (fromTOML (builtins.readFile ../rust-toolchain.toml)).toolchain;
-  # The build needs only cargo and rustc, not the components and targets developers use.
-  toolchain =
-    p:
-    p.rust-bin.fromRustupToolchain {
-      inherit (devToolchain) channel profile;
-      targets = pkgs.lib.optional static pkgs.pkgsStatic.stdenv.hostPlatform.rust.rustcTarget;
-    };
-  craneLibDynamic = (crane.mkLib pkgs).overrideToolchain toolchain;
-  craneLibStatic = (crane.mkLib pkgs.pkgsStatic).overrideToolchain toolchain;
-  craneLib = if static then craneLibStatic else craneLibDynamic;
+  buildPkgs = if static then pkgs.pkgsStatic else pkgs;
+  craneLib = (crane.mkLib buildPkgs).overrideToolchain (toolchains.release buildPkgs);
 
   metadata = craneLib.crateNameFromCargoToml { cargoToml = ../Cargo.toml; };
   name = metadata.pname;

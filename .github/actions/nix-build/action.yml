@@ -25,7 +25,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: /tmp/erm-build-inputs
-        key: ${{ steps.scope.outputs.prefix }}${{ hashFiles(startsWith(inputs.target, 'checks.') && 'nix/rust-checks.nix' || 'nix/erm.nix', '**/Cargo.toml', '.cargo/**', 'Cargo.lock', 'flake.lock', 'rust-toolchain.toml') }}
+        key: ${{ steps.scope.outputs.prefix }}${{ hashFiles(startsWith(inputs.target, 'checks.') && 'nix/rust-checks.nix' || 'nix/erm.nix', 'nix/toolchains.nix', '**/Cargo.toml', '.cargo/**', 'Cargo.lock', 'flake.lock', 'rust-toolchain.toml') }}
         restore-keys: ${{ steps.scope.outputs.prefix }}
     - name: Build ${{ inputs.target }}
       shell: bash

@@ -32,16 +32,8 @@
           inherit (manifest.package) name version;
           overlays = [ (import rust-overlay) ];
           pkgs = import nixpkgs { inherit system overlays; };
-          # The pinned compiler without the editor components and musl targets.
-          rustCi = pkgs.rust-bin.fromRustupToolchain {
-            inherit ((builtins.fromTOML (builtins.readFile ./rust-toolchain.toml)).toolchain) channel;
-            profile = "minimal";
-            components = [
-              "clippy"
-              "rustfmt"
-            ];
-          };
-          package = args: (import ./nix/erm.nix ({ inherit pkgs crane; } // args)).erm;
+          toolchains = import ./nix/toolchains.nix { inherit (pkgs) lib; };
+          package = args: (import ./nix/erm.nix ({ inherit pkgs crane toolchains; } // args)).erm;
           erm = package { };
           ermStatic = package { static = true; };
           integrationTest = import ./tests/integration {
@@ -62,6 +54,8 @@
               features = [ ];
               static = true;
             };
+          }
+          // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
             dockerImage = import ./nix/docker.nix {
               inherit
                 pkgs
@@ -72,12 +66,12 @@
             };
           };
           formatter = pkgs.nixfmt;
-          devShells = import ./nix/devshells.nix { inherit pkgs rustCi; };
+          devShells = import ./nix/dev-shells.nix { inherit pkgs toolchains; };
           checks = import ./nix/checks.nix {
             inherit
               pkgs
               crane
-              rustCi
+              toolchains
               erm
               integrationTest
               integrationTestStatic

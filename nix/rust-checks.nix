@@ -1,10 +1,10 @@
 {
   pkgs,
   crane,
-  rustCi,
+  toolchains,
 }:
 let
-  craneLib = (crane.mkLib pkgs).overrideToolchain rustCi;
+  craneLib = (crane.mkLib pkgs).overrideToolchain toolchains.ci;
   common = {
     src = pkgs.lib.fileset.toSource {
       root = ../.;
@@ -12,7 +12,7 @@ let
         (craneLib.fileset.cargoTomlAndLock ../.)
         (craneLib.fileset.rust ../.)
         (pkgs.lib.fileset.maybeMissing ../.cargo)
-        ../justfile
+        ../scripts/check-workspace.sh
         ../rustfmt.toml
         ../proptest-regressions
       ];
@@ -48,14 +48,8 @@ in
       cargoBuildCommand = "true";
     }
     // {
-      nativeCheckInputs = [
-        pkgs.just
-        pkgs.cacert
-      ];
-      preCheck = ''
-        substituteInPlace justfile --replace-fail '#!/usr/bin/env bash' '#!${pkgs.bash}/bin/bash'
-        just check-workspace ci
-      '';
+      nativeCheckInputs = [ pkgs.cacert ];
+      preCheck = "bash scripts/check-workspace.sh ci";
       postCheck = "cargoWithProfile test --locked --workspace --all-features";
     }
   );
