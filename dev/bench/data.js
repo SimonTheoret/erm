@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798755888463,
+  "lastUpdate": 1798756431714,
   "repoUrl": "https://github.com/SimonTheoret/erm",
   "entries": {
     "Replay timing": [
@@ -935,6 +935,114 @@ window.BENCHMARK_DATA = {
             "name": "replay_timing/frame_gap/tile-png-http2",
             "value": 1076505,
             "range": "± 21498",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "104704678+SimonTheoret@users.noreply.github.com",
+            "name": "Simon Théorêt",
+            "username": "SimonTheoret"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3ed6bfbb94c3419ca5eaea30424edd896e0bce34",
+          "message": "Merge pull request #96 from SimonTheoret/nix/one-file-per-check\n\nbuild(nix): give each check its own file and derivation",
+          "timestamp": "2026-12-31T17:13:42-05:00",
+          "tree_id": "8157874a2dac1d2c40f16418907c929e2c33b945",
+          "url": "https://github.com/SimonTheoret/erm/commit/3ed6bfbb94c3419ca5eaea30424edd896e0bce34"
+        },
+        "date": 1798756431198,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "replay_timing/frame_gap/archive-range-http1",
+            "value": 1071031,
+            "range": "± 21388",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/calendar-ics-http2",
+            "value": 1067345,
+            "range": "± 15498",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/captions-vtt-http2",
+            "value": 1086207,
+            "range": "± 27307",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/inventory-xml-http2",
+            "value": 1071173,
+            "range": "± 21167",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/lookup-dns-http2",
+            "value": 1063299,
+            "range": "± 10194",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/order-json-http1",
+            "value": 1072096,
+            "range": "± 15788",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/queue-throttle-http1",
+            "value": 1078104,
+            "range": "± 22430",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/retired-html-http1",
+            "value": 1065938,
+            "range": "± 15659",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/scrape-metrics-http1",
+            "value": 1065667,
+            "range": "± 9064",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/sensor-cbor-http2",
+            "value": 1062761,
+            "range": "± 13395",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/shipment-sse-http1",
+            "value": 1086444,
+            "range": "± 60251",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/stations-csv-http1",
+            "value": 1066560,
+            "range": "± 13520",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/theme-css-http2",
+            "value": 1060889,
+            "range": "± 15082",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/tile-png-http2",
+            "value": 1065316,
+            "range": "± 17408",
             "unit": "ns/iter"
           }
         ]
