@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798744114917,
+  "lastUpdate": 1798744959076,
   "repoUrl": "https://github.com/SimonTheoret/erm",
   "entries": {
     "Replay timing": [
@@ -719,6 +719,114 @@ window.BENCHMARK_DATA = {
             "name": "replay_timing/frame_gap/tile-png-http2",
             "value": 1076312,
             "range": "± 22480",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "104704678+SimonTheoret@users.noreply.github.com",
+            "name": "Simon Théorêt",
+            "username": "SimonTheoret"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "64f5036e38bcf947127af50e348cd783818b20a0",
+          "message": "Merge pull request #89 from SimonTheoret/ci/cache-check-inputs\n\nci: cache Nix inputs for tests and Clippy and report build times",
+          "timestamp": "2026-12-31T14:03:58-05:00",
+          "tree_id": "b05863f129d2c05ba9decc13a73c786572a748d0",
+          "url": "https://github.com/SimonTheoret/erm/commit/64f5036e38bcf947127af50e348cd783818b20a0"
+        },
+        "date": 1798744958772,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "replay_timing/frame_gap/archive-range-http1",
+            "value": 1085515,
+            "range": "± 24242",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/calendar-ics-http2",
+            "value": 1081036,
+            "range": "± 19972",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/captions-vtt-http2",
+            "value": 1098288,
+            "range": "± 43824",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/inventory-xml-http2",
+            "value": 1091455,
+            "range": "± 27469",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/lookup-dns-http2",
+            "value": 1065308,
+            "range": "± 10807",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/order-json-http1",
+            "value": 1089889,
+            "range": "± 22827",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/queue-throttle-http1",
+            "value": 1122751,
+            "range": "± 32897",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/retired-html-http1",
+            "value": 1094865,
+            "range": "± 23968",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/scrape-metrics-http1",
+            "value": 1076484,
+            "range": "± 14803",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/sensor-cbor-http2",
+            "value": 1064289,
+            "range": "± 13289",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/shipment-sse-http1",
+            "value": 1076478,
+            "range": "± 62668",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/stations-csv-http1",
+            "value": 1080566,
+            "range": "± 19460",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/theme-css-http2",
+            "value": 1076218,
+            "range": "± 17659",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/tile-png-http2",
+            "value": 1085520,
+            "range": "± 22677",
             "unit": "ns/iter"
           }
         ]
