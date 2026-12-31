@@ -11,7 +11,7 @@ Each scenario runs at the lowest level that can observe its requirements.
 | Unit | `#[cfg(test)]` beside the code, in the crate that owns it | In process, with real values or a real temp dir, no sockets | `Id` and formats in `erm-ir`, the recorder in `erm-record`, the loader in `erm-replay`, CLI parsing in the binary |
 | Integration | The binary's tests, which serve a handler on loopback in front of an in-process upstream, as `src/record.rs` does | In process, with real HTTP and a real temp dir | Behaviour that spans HTTP handling and storage |
 | E2E | The `e2e/` Python suite (`tests/integration/` on `main`), on the built `erm` binary | Child process, loopback HTTP | Startup, exit status, output, signals, and restarts between Recording and Replaying |
-| Build | `just check-workspace` and other CI checks | No runtime | Structure that has no runtime behaviour |
+| Build | `just workspace` and other CI checks | No runtime | Structure that has no runtime behaviour |
 
 Conventions:
 
@@ -168,9 +168,9 @@ E2E. Covers API-5, Q1.
 ## Encapsulation and format
 
 ### S-ENC-1: the crates keep their dependency boundaries
-Build. Covers ENC-1, ENC-2. `just check-workspace` already does this in CI.
+Build. Covers ENC-1, ENC-2. `just workspace` already does this in CI.
 - **Given** the workspace.
-- **When** `just check-workspace` runs.
+- **When** `just workspace` runs.
 - **Then** each storage crate builds alone, and `cargo tree` shows none of the dependencies that ENC-2 forbids.
 
 ### S-ENC-2: storage internals stay private
