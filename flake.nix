@@ -54,6 +54,8 @@
               features = [ ];
               static = true;
             };
+          }
+          // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
             dockerImage = import ./nix/docker.nix {
               inherit
                 pkgs
