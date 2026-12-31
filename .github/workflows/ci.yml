@@ -37,7 +37,10 @@ jobs:
           persist-credentials: false
       - &install-nix
         uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
-      - run: nix build --no-link -L .#checks.x86_64-linux.${{ matrix.check }}
+      - uses: ./.github/actions/nix-build
+        with:
+          target: checks.x86_64-linux.${{ matrix.check }}
+          cache: ${{ matrix.check == 'tests' || matrix.check == 'clippy' }}
 
   # Always query current advisories and trust data outside the Nix build sandbox.
   dependencies:
@@ -48,30 +51,12 @@ jobs:
       fail-fast: false
       matrix:
         tool: [deny, vet, crev]
-    env:
-      SAVE_CI_SHELL: ${{ github.ref == 'refs/heads/main' && matrix.tool == 'deny' }}
     steps:
       - *checkout
       - *install-nix
-      # Only one job on main writes this cache: pull requests can restore main's.
-      - &ci-shell-cache
-        name: Restore the CI shell
-        id: ci-shell
-        uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+      - uses: ./.github/actions/ci-shell
         with:
-          primary-key: nix-ci-shell-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.nix', '**/flake.lock', 'rust-toolchain.toml') }}
-          restore-prefixes-first-match: nix-ci-shell-${{ runner.os }}-${{ runner.arch }}-
-          save: ${{ env.SAVE_CI_SHELL == 'true' }}
-          gc-max-store-size-linux: 0
-      # Collecting garbage before the save would drop the flake inputs, and every job
-      # would download Nixpkgs again.
-      - name: Keep flake inputs in the cached store
-        if: env.SAVE_CI_SHELL == 'true' && steps.ci-shell.outputs.hit-primary-key != 'true'
-        run: |
-          nix flake archive --json | jq -r '.. | objects | .path? // empty' | sort -u |
-            while read -r path; do
-              nix-store --realise --add-root "$RUNNER_TEMP/flake-inputs/$(basename "$path")" "$path"
-            done
+          save: ${{ matrix.tool == 'deny' }}
       - run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command just ${{ matrix.tool }}
 
   coverage:
@@ -81,8 +66,7 @@ jobs:
     steps:
       - *checkout
       - *install-nix
-      # Holds most of the coverage shell too: Nix fetches only LLVM tools and Python.
-      - *ci-shell-cache
+      - uses: ./.github/actions/ci-shell
       - name: Measure Rust and process integration test coverage
         run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#coverage --command just coverage
       - name: Write job summary
@@ -138,16 +122,12 @@ jobs:
     name: nix package (aarch64-darwin)
     runs-on: macos-26
     timeout-minutes: 45
-    env:
-      ERM_PACKAGE: aarch64-darwin.default
-      NIX_CONFIG: &build-inputs-config |
-        # Some inputs, such as the toolchain, opt out of substitution.
-        always-allow-substitutes = true
-        extra-substituters = file:///tmp/erm-build-inputs?trusted=1&priority=1
     steps:
       - *checkout
       - *install-nix
-      - uses: ./.github/actions/nix-package
+      - uses: ./.github/actions/nix-build
+        with:
+          target: packages.aarch64-darwin.default
 
   # Each consumer reuses its package in the same runner's Nix store.
   package:
@@ -162,13 +142,12 @@ jobs:
             runner: ubuntu-26.04
           - system: aarch64-linux
             runner: ubuntu-26.04-arm
-    env:
-      ERM_PACKAGE: ${{ matrix.system }}.default
-      NIX_CONFIG: *build-inputs-config
     steps:
       - *checkout
       - *install-nix
-      - uses: ./.github/actions/nix-package
+      - uses: ./.github/actions/nix-build
+        with:
+          target: packages.${{ matrix.system }}.default
       - name: Process integration tests
         run: nix build --no-link -L .#checks.${{ matrix.system }}.process-integration
       - name: Audit compiled ERM dependencies
@@ -179,13 +158,12 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy: *linux-systems
-    env:
-      ERM_PACKAGE: ${{ matrix.system }}.static
-      NIX_CONFIG: *build-inputs-config
     steps:
       - *checkout
       - *install-nix
-      - uses: ./.github/actions/nix-package
+      - uses: ./.github/actions/nix-build
+        with:
+          target: packages.${{ matrix.system }}.static
       - name: Audit compiled ERM dependencies
         run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#audit --command cargo audit bin result/bin/erm
       - uses: ./.github/actions/docker-image
