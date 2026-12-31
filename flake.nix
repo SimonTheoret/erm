@@ -9,6 +9,10 @@
     };
     flake-utils.url = "github:numtide/flake-utils";
     crane.url = "github:ipetkov/crane/v0.24.0";
+    advisory-db = {
+      url = "github:RustSec/advisory-db";
+      flake = false;
+    };
   };
 
   outputs =
@@ -17,6 +21,7 @@
       rust-overlay,
       flake-utils,
       crane,
+      advisory-db,
       ...
     }:
     flake-utils.lib.eachSystem
@@ -71,6 +76,7 @@
             inherit
               pkgs
               crane
+              advisory-db
               toolchains
               erm
               integrationTest
