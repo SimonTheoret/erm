@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798744959076,
+  "lastUpdate": 1798755888463,
   "repoUrl": "https://github.com/SimonTheoret/erm",
   "entries": {
     "Replay timing": [
@@ -827,6 +827,114 @@ window.BENCHMARK_DATA = {
             "name": "replay_timing/frame_gap/tile-png-http2",
             "value": 1085520,
             "range": "± 22677",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "104704678+SimonTheoret@users.noreply.github.com",
+            "name": "Simon Théorêt",
+            "username": "SimonTheoret"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "fdf55f72a82df061453b6daa08b92cd12098a60a",
+          "message": "Merge pull request #95 from SimonTheoret/nix/toolchains-file\n\nbuild(nix): define the Rust toolchains in one file",
+          "timestamp": "2026-12-31T16:50:18-05:00",
+          "tree_id": "81f8af4081ee7a3fca3665131597dd6c4c75f60a",
+          "url": "https://github.com/SimonTheoret/erm/commit/fdf55f72a82df061453b6daa08b92cd12098a60a"
+        },
+        "date": 1798755888140,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "replay_timing/frame_gap/archive-range-http1",
+            "value": 1081979,
+            "range": "± 23531",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/calendar-ics-http2",
+            "value": 1063035,
+            "range": "± 21513",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/captions-vtt-http2",
+            "value": 1101179,
+            "range": "± 38952",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/inventory-xml-http2",
+            "value": 1072827,
+            "range": "± 32865",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/lookup-dns-http2",
+            "value": 1066680,
+            "range": "± 14087",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/order-json-http1",
+            "value": 1091256,
+            "range": "± 29817",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/queue-throttle-http1",
+            "value": 1094106,
+            "range": "± 29647",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/retired-html-http1",
+            "value": 1084679,
+            "range": "± 26335",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/scrape-metrics-http1",
+            "value": 1072842,
+            "range": "± 16106",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/sensor-cbor-http2",
+            "value": 1070836,
+            "range": "± 14258",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/shipment-sse-http1",
+            "value": 1128177,
+            "range": "± 63016",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/stations-csv-http1",
+            "value": 1080906,
+            "range": "± 18486",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/theme-css-http2",
+            "value": 1055340,
+            "range": "± 15431",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "replay_timing/frame_gap/tile-png-http2",
+            "value": 1076505,
+            "range": "± 21498",
             "unit": "ns/iter"
           }
         ]
