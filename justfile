@@ -40,7 +40,7 @@ ruff: (check "ruff" "ruff check . && ruff format --check .")
 ty: (check "ty" "ty check --error-on-warning && ty check --error-on-warning --ignore unresolved-import --python-version 3.13 tests/integration/echo.py")
 
 # Type-check the Nix files.
-tix: (check "tix" "tix check")
+tix: (check "tix" "scripts/check-tix.sh")
 
 actionlint: (check "actionlint" "actionlint")
 

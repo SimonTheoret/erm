@@ -1,6 +1,6 @@
 { pkgs, root }:
 pkgs.runCommand "erm-tix" { nativeBuildInputs = [ pkgs.tix ]; } ''
   cd ${root}
-  tix check
+  bash scripts/check-tix.sh
   touch "$out"
 ''

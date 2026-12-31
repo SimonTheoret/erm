@@ -2,6 +2,3 @@
 [context.callpackage]
 includes = ["nix/**/*.nix", "tests/integration/default.nix"]
 stubs = ["@callpackage"]
-
-[project]
-includes = ["flake.nix", "nix/**/*.nix", "tests/integration/default.nix"]
