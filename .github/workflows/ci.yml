@@ -129,6 +129,61 @@ jobs:
         with:
           target: packages.aarch64-darwin.default
 
+  windows-package:
+    name: nix package (${{ matrix.arch }}-windows)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    strategy: &windows-architectures
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: windows-2025
+          - arch: aarch64
+            runner: windows-11-arm
+    steps:
+      - *checkout
+      - *install-nix
+      - uses: ./.github/actions/nix-build
+        with:
+          target: packages.x86_64-linux.windows-${{ matrix.arch }}
+      - name: Audit compiled ERM dependencies
+        run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#audit --command cargo audit bin result/bin/erm.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: erm-${{ matrix.arch }}-windows
+          path: result/bin/erm.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  windows-run:
+    name: run nix package (${{ matrix.arch }}-windows)
+    needs: windows-package
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy: *windows-architectures
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: erm-${{ matrix.arch }}-windows
+      - name: Record an HTTPS exchange, then replay it
+        shell: bash
+        run: |
+          request() {
+            curl --silent --show-error --fail --retry 20 --retry-delay 1 --retry-connrefused \
+              --header 'x-erm-id: smoke' http://127.0.0.1:4321/rust-lang/rust/1.90.0/README.md
+          }
+          ./erm.exe record --destination https://raw.githubusercontent.com &
+          request > recorded
+          until [[ -s mocks/smoke.ron ]]; do sleep 1; done
+          kill $!
+          wait || true
+          ./erm.exe replay &
+          request > replayed
+          kill $!
+          grep 'Rust' recorded
+          cmp recorded replayed
+
   # Each consumer reuses its package in the same runner's Nix store.
   package:
     name: nix default package (${{ matrix.system }})
