@@ -50,6 +50,7 @@ in
   shfmt = import ./shfmt.nix { inherit pkgs root; };
   ruff = import ./ruff.nix { inherit pkgs root; };
   ty = import ./ty.nix { inherit pkgs root; };
+  tix = import ./tix.nix { inherit pkgs root; };
   actionlint = import ./actionlint.nix { inherit pkgs root; };
   clippy = import ./clippy.nix {
     inherit craneLib;

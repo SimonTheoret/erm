@@ -29,6 +29,7 @@ in
       sccache
       python315
       ruff
+      tix
       ty
     ]);
     RUSTC_WRAPPER = "sccache";

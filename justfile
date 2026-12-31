@@ -20,7 +20,7 @@ check name fallback use_nix=has_nix:
     {{ if use_nix == "true" { nix_build + " --no-link .#checks." + nix_system + "." + name } else { fallback } }}
 
 # Run the checks. Not included: `integration`, `coverage` and `crev`.
-all: fmt nixfmt shfmt ruff ty actionlint clippy workspace test deny vet audit process-integration
+all: fmt nixfmt shfmt ruff ty tix actionlint clippy workspace test deny vet audit process-integration
 
 format:
     cargo fmt --all
@@ -38,6 +38,9 @@ ruff: (check "ruff" "ruff check . && ruff format --check .")
 
 # Without Nix, echo.py is checked without the types of its `requests` dependency.
 ty: (check "ty" "ty check --error-on-warning && ty check --error-on-warning --ignore unresolved-import --python-version 3.13 tests/integration/echo.py")
+
+# Type-check the Nix files.
+tix: (check "tix" "tix check")
 
 actionlint: (check "actionlint" "actionlint")
 
