@@ -57,8 +57,8 @@ replay/matching exists as a library function but is not called from the request 
   `docker-image`. Check out the repository before using them.
 - `.github/workflows/benchmark.yml` runs the `just bench` benchmark and fails if a result is
   above 115% of `main`'s latest, which each push to `main` stores in the `benchmark-data` branch.
-- `nix build .#checks.<system>.python-lint` runs ruff and ty (configured in `ruff.toml` and
-  `ty.toml`) on every Python script; CI runs it too.
+- `nix build .#checks.<system>.<name>` runs one check; each file of `nix/checks/` defines one, and CI
+  runs them all. `ruff` and `ty` (configured in `ruff.toml` and `ty.toml`) cover the Python scripts.
 - `.github/workflows/protected-paths.yml` fails a PR that changes `tests/`, `flake.nix`, `ci.yml`,
   `ruff.toml`, `ty.toml`, or itself unless the PR has the `integration` label. It runs `main`'s copy
   (`pull_request_target`), so a change to the guard takes effect only after merge.
