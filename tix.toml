@@ -1,0 +1,4 @@
+# Types `pkgs` and the other arguments that these files take by name.
+[context.callpackage]
+includes = ["nix/**/*.nix", "tests/integration/default.nix"]
+stubs = ["@callpackage"]
