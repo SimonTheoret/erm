@@ -1,12 +1,11 @@
-{ pkgs, rustCi }:
+{ pkgs, toolchains }:
 let
-  rust = pkgs.rust-bin.fromRustupToolchainFile ../rust-toolchain.toml;
   udeps = import ./udeps.nix { inherit pkgs; };
 in
 {
   default = pkgs.mkShell {
     buildInputs = [
-      rust
+      (toolchains.default pkgs)
     ]
     ++ (with pkgs; [
       pkg-config
@@ -38,7 +37,7 @@ in
   # no Rust toolchain have their own shell.
   ci = pkgs.mkShell {
     packages = [
-      rustCi
+      (toolchains.ci pkgs)
     ]
     ++ (with pkgs; [
       cargo-crev
@@ -57,10 +56,7 @@ in
   };
   coverage = pkgs.mkShell {
     packages = [
-      (pkgs.rust-bin.fromRustupToolchain {
-        inherit ((builtins.fromTOML (builtins.readFile ../rust-toolchain.toml)).toolchain) channel profile;
-        components = [ "llvm-tools-preview" ];
-      })
+      (toolchains.coverage pkgs)
       pkgs.cargo-llvm-cov
       pkgs.just
       pkgs.python315
@@ -70,9 +66,7 @@ in
   # runner's rustup would download another copy.
   audit = pkgs.mkShellNoCC {
     packages = [
-      (pkgs.rust-bin.fromRustupToolchain {
-        inherit ((builtins.fromTOML (builtins.readFile ../rust-toolchain.toml)).toolchain) channel profile;
-      })
+      (toolchains.release pkgs pkgs)
       pkgs.cargo-audit
     ];
   };

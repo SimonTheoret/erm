@@ -1,10 +1,10 @@
 {
   pkgs,
   crane,
-  rustCi,
+  toolchains,
 }:
 let
-  craneLib = (crane.mkLib pkgs).overrideToolchain rustCi;
+  craneLib = (crane.mkLib pkgs).overrideToolchain toolchains.ci;
   common = {
     src = pkgs.lib.fileset.toSource {
       root = ../.;

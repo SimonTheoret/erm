@@ -1,14 +1,14 @@
 {
   pkgs,
   crane,
-  rustCi,
+  toolchains,
   erm,
   integrationTest,
   integrationTestStatic,
 }:
 let
   inherit (pkgs) lib;
-  rustChecks = import ./rust-checks.nix { inherit pkgs crane rustCi; };
+  rustChecks = import ./rust-checks.nix { inherit pkgs crane toolchains; };
 in
 rustChecks
 // {
@@ -16,7 +16,7 @@ rustChecks
     pkgs.runCommand "erm-format"
       {
         nativeBuildInputs = [
-          rustCi
+          (toolchains.ci pkgs)
           pkgs.fd
           pkgs.nixfmt
           pkgs.shfmt
