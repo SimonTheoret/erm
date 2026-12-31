@@ -19,7 +19,8 @@ replay/matching exists as a library function but is not called from the request 
   catch a broken test call site.
 - `cargo clippy --all-targets --all-features` — lint; treat warnings as things to fix.
 - `cargo deny --workspace --locked check` — check dependency advisories, licenses, bans, and sources
-  against `deny.toml`; CI runs it too.
+  against `deny.toml`. The `cargo-deny` flake check covers all but advisories, which need the network:
+  CI also runs `just advisories`.
 - `cargo fmt --check` — check formatting (`rustfmt.toml` sets `reorder_imports = true`; stable
   rustfmt will warn about `format_code_in_doc_comments` being unstable — that warning is expected
   and the command still succeeds).

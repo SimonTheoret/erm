@@ -29,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [fmt, nixfmt, shfmt, ruff, ty, actionlint, clippy, workspace, test]
+        check: [fmt, nixfmt, shfmt, ruff, ty, actionlint, clippy, workspace, test, cargo-audit, cargo-deny, cargo-vet]
     steps:
       - &checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,21 +42,21 @@ jobs:
           target: checks.x86_64-linux.${{ matrix.check }}
           cache: ${{ contains(fromJSON('["clippy", "workspace", "test"]'), matrix.check) }}
 
-  # Always query current advisories and trust data outside the Nix build sandbox.
+  # These need the network, so they cannot be flake checks.
   dependencies:
-    name: cargo ${{ matrix.tool }}
+    name: ${{ matrix.tool }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        tool: [deny, vet, crev]
+        tool: [advisories, crev]
     steps:
       - *checkout
       - *install-nix
       - uses: ./.github/actions/ci-shell
         with:
-          save: ${{ matrix.tool == 'deny' }}
+          save: ${{ matrix.tool == 'advisories' }}
       - run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#ci --command just ${{ matrix.tool }}
 
   coverage:

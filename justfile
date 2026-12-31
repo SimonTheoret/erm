@@ -16,6 +16,10 @@ check-workspace profile="dev":
 deny:
     cargo deny --workspace --locked check
 
+# Needs the network for the current advisories and yanked crates.
+advisories:
+    cargo deny --workspace --locked check advisories
+
 vet:
     cargo vet --locked
 

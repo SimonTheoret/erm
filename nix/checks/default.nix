@@ -1,6 +1,7 @@
 {
   pkgs,
   crane,
+  advisory-db,
   toolchains,
   erm,
   integrationTest,
@@ -60,6 +61,9 @@ in
     args = checkArgs;
     cargoArtifacts = checkedDeps;
   };
+  cargo-audit = import ./cargo-audit.nix { inherit craneLib args advisory-db; };
+  cargo-deny = import ./cargo-deny.nix { inherit craneLib args; };
+  cargo-vet = import ./cargo-vet.nix { inherit pkgs craneLib args; };
   test = import ./test.nix {
     inherit pkgs craneLib;
     args = checkArgs;
