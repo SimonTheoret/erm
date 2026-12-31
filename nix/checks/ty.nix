@@ -1,11 +1,11 @@
-{ pkgs }:
+{ pkgs, root }:
 let
   inherit (pkgs) lib python3;
   echoPython = python3.withPackages (ps: [ ps.requests ]);
   echoTarget = "py" + lib.replaceStrings [ "." ] [ "" ] python3.pythonVersion;
 in
 pkgs.runCommand "erm-ty" { nativeBuildInputs = [ pkgs.ty ]; } ''
-  cd ${../..}
+  cd ${root}
   # Run every check, so one build reports every problem.
   status=0
   ty check --error-on-warning || status=1

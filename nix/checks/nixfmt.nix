@@ -1,5 +1,5 @@
-{ pkgs }:
+{ pkgs, root }:
 pkgs.runCommand "erm-nixfmt" { nativeBuildInputs = [ pkgs.nixfmt ]; } ''
-  find ${../..} -name '*.nix' -exec nixfmt --check {} +
+  find ${root} -name '*.nix' -exec nixfmt --check {} +
   touch "$out"
 ''

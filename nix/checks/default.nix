@@ -8,6 +8,7 @@
 }:
 let
   inherit (pkgs) lib;
+  # The repository. Interpolating it gives its path in the Nix store.
   root = ../..;
   craneLib = (crane.mkLib pkgs).overrideToolchain toolchains.ci;
 
@@ -37,24 +38,31 @@ let
     }
   );
   testedDeps = craneLib.buildDepsOnly (args // { cargoBuildCommand = "true"; });
+  # By default, crane outputs the compiled target directory, which nothing reuses after a check.
+  checkArgs = args // {
+    doInstallCargoArtifacts = false;
+  };
 in
 {
   fmt = import ./fmt.nix { inherit craneLib args; };
-  nixfmt = import ./nixfmt.nix { inherit pkgs; };
-  shfmt = import ./shfmt.nix { inherit pkgs; };
-  ruff = import ./ruff.nix { inherit pkgs; };
-  ty = import ./ty.nix { inherit pkgs; };
-  actionlint = import ./actionlint.nix { inherit pkgs; };
+  nixfmt = import ./nixfmt.nix { inherit pkgs root; };
+  shfmt = import ./shfmt.nix { inherit pkgs root; };
+  ruff = import ./ruff.nix { inherit pkgs root; };
+  ty = import ./ty.nix { inherit pkgs root; };
+  actionlint = import ./actionlint.nix { inherit pkgs root; };
   clippy = import ./clippy.nix {
-    inherit craneLib args;
+    inherit craneLib;
+    args = checkArgs;
     cargoArtifacts = checkedDeps;
   };
   workspace = import ./workspace.nix {
-    inherit craneLib args;
+    inherit craneLib;
+    args = checkArgs;
     cargoArtifacts = checkedDeps;
   };
   test = import ./test.nix {
-    inherit pkgs craneLib args;
+    inherit pkgs craneLib;
+    args = checkArgs;
     cargoArtifacts = testedDeps;
   };
 }

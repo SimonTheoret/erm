@@ -1,6 +1,6 @@
-{ pkgs }:
+{ pkgs, root }:
 pkgs.runCommand "erm-ruff" { nativeBuildInputs = [ pkgs.ruff ]; } ''
-  cd ${../..}
+  cd ${root}
   # Run both, so one build reports every problem.
   status=0
   ruff check --no-cache . || status=1
