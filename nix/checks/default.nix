@@ -53,7 +53,7 @@ in
 {
   fmt = import ./fmt.nix { inherit craneLib args; };
   nixfmt = import ./nixfmt.nix { inherit pkgs sourcesOf; };
-  shfmt = import ./shfmt.nix { inherit pkgs sourcesOf; };
+  shfmt = import ./shfmt.nix { inherit pkgs; };
   ruff = import ./ruff.nix { inherit pkgs sourcesOf; };
   ty = import ./ty.nix { inherit pkgs sourcesOf; };
   actionlint = import ./actionlint.nix { inherit pkgs; };

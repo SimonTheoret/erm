@@ -1,5 +1,5 @@
 target-version = "py315"
-# The NixOS echo harness runs on the default nixpkgs Python; python-lint checks they agree.
+# The NixOS echo harness runs on the default nixpkgs Python; ty checks they agree.
 per-file-target-version = { "tests/integration/echo.py" = "py313" }
 
 [lint]

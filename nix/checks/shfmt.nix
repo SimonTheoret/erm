@@ -1,5 +1,6 @@
-{ pkgs, sourcesOf }:
+{ pkgs }:
 pkgs.runCommand "erm-shfmt" { nativeBuildInputs = [ pkgs.shfmt ]; } ''
-  shfmt --diff ${sourcesOf "sh"}
+  # shfmt also finds scripts by their shebang, so it needs every file.
+  shfmt --diff ${../..}
   touch "$out"
 ''
