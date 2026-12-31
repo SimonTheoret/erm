@@ -55,9 +55,11 @@ in
       postInstall = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
         ${pkgs.binutils}/bin/strip --strip-unneeded "$out/bin/${name}"
       '';
+      doInstallCheck = true;
       installCheckPhase = ''
         runHook preInstallCheck
-        test "$("$out/bin/${name}" --version)" = "${name} ${version}"
+        actual=$("$out/bin/${name}" --version)
+        test "$actual" = "${name} ${version}"
         runHook postInstallCheck
       '';
     }
