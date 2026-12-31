@@ -71,6 +71,14 @@ in
   };
 }
 // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+  coverage = import ./coverage.nix {
+    inherit
+      pkgs
+      crane
+      toolchains
+      args
+      ;
+  };
   process-integration = import ./process-integration.nix { inherit pkgs erm; };
   integration = integrationTest;
   integration-static = integrationTestStatic;
