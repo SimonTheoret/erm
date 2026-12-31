@@ -66,23 +66,24 @@ jobs:
     steps:
       - *checkout
       - *install-nix
-      - uses: ./.github/actions/ci-shell
-      - name: Measure Rust and process integration test coverage
-        run: nix develop --profile "$RUNNER_TEMP/dev-shell" .#coverage --command just coverage
+      - uses: ./.github/actions/nix-build
+        with:
+          target: checks.x86_64-linux.coverage
+          cache: false
       - name: Write job summary
         run: |
           {
             echo '## Test coverage'
             echo '```text'
-            cat target/coverage/summary.txt
+            cat result/summary.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage
           path: |
-            target/coverage/html
-            target/coverage/lcov.info
+            result/html
+            result/lcov.info
           if-no-files-found: error
           retention-days: 14
 

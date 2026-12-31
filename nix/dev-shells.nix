@@ -54,14 +54,6 @@ in
   actionlint = pkgs.mkShellNoCC {
     packages = [ pkgs.actionlint ];
   };
-  coverage = pkgs.mkShell {
-    packages = [
-      (toolchains.coverage pkgs)
-      pkgs.cargo-llvm-cov
-      pkgs.just
-      pkgs.python315
-    ];
-  };
   # cargo-audit runs cargo. Without the toolchain that built ERM here, the
   # runner's rustup would download another copy.
   audit = pkgs.mkShellNoCC {
