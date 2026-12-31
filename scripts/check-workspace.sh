@@ -4,11 +4,13 @@
 set -euo pipefail
 profile=${1:-dev}
 
+# Usage: check_crate <package> <regex of forbidden dependencies>
 check_crate() {
-	cargo check --profile "$profile" --locked -p "$1" --all-targets
-	dependencies=$(cargo tree --locked -p "$1" --all-features --prefix none)
-	if grep -E "^($2) v" <<<"$dependencies"; then
-		echo "Unexpected dependency in $1" >&2
+	local package=$1 forbidden=$2 dependencies
+	cargo check --profile "$profile" --locked --package "$package" --all-targets
+	dependencies=$(cargo tree --locked --package "$package" --all-features --prefix none)
+	if grep -E "^($forbidden) v" <<<"$dependencies"; then
+		echo "Unexpected dependency in $package" >&2
 		exit 1
 	fi
 }
