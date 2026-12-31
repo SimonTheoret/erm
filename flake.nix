@@ -67,7 +67,7 @@
           };
           formatter = pkgs.nixfmt;
           devShells = import ./nix/dev-shells.nix { inherit pkgs toolchains; };
-          checks = import ./nix/checks.nix {
+          checks = import ./nix/checks {
             inherit
               pkgs
               crane

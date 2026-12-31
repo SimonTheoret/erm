@@ -29,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [formatting, actionlint, python-lint, clippy, tests]
+        check: [fmt, nixfmt, shfmt, ruff, ty, actionlint, clippy, workspace, test]
     steps:
       - &checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -40,7 +40,7 @@ jobs:
       - uses: ./.github/actions/nix-build
         with:
           target: checks.x86_64-linux.${{ matrix.check }}
-          cache: ${{ matrix.check == 'tests' || matrix.check == 'clippy' }}
+          cache: ${{ contains(fromJSON('["clippy", "workspace", "test"]'), matrix.check) }}
 
   # Always query current advisories and trust data outside the Nix build sandbox.
   dependencies:

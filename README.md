@@ -32,17 +32,13 @@ The four share the global level: `--debug`, else a bare level such as `RUST_LOG=
 
 ## Running CI checks locally
 
-On x86-64 Linux, run any of these targets from the repository root. Use the
-matching system name on ARM Linux or Apple Silicon.
+Each file of `nix/checks` is one flake check. Run them all with `nix flake check -L`, or one with:
 
 ```sh
-nix build -L --no-link .#checks.x86_64-linux.formatting
-nix build -L --no-link .#checks.x86_64-linux.actionlint
 nix build -L --no-link .#checks.x86_64-linux.clippy
-nix build -L --no-link .#checks.x86_64-linux.tests
-nix build -L --no-link .#checks.x86_64-linux.python-lint
 ```
 
-The tests check crate boundaries and run the workspace with default and all
+Use `aarch64-linux` or `aarch64-darwin` on other systems.
+`workspace` checks crate boundaries, and `test` runs the workspace with default and all
 features. Linux also provides `process-integration` against the packaged binary.
 Running `nix flake check` on Linux includes the two NixOS VM tests as well.
