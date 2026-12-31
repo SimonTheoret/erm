@@ -1,78 +1,43 @@
 name: Build a flake output
-description: Cache build inputs for Rust checks and packages, and always request the current output.
+description: Build a flake output into ./result, reusing the inputs that main cached.
+
 inputs:
   target:
     description: Fully qualified flake attribute, including system.
     required: true
   cache:
-    description: Restore and save Nix inputs for this target.
+    description: Restore the cached inputs, and save them on main.
     default: 'true'
+  cache-target:
+    description: Restore the inputs of this target instead, without saving them.
+    default: ''
 
 runs:
   using: composite
   steps:
-    # Preserve the existing package cache prefixes across the migration.
-    - name: Identify the build input cache
+    - uses: ./.github/actions/nix-cache-restore
       if: inputs.cache == 'true'
-      id: scope
-      shell: bash
-      env:
-        TARGET: ${{ inputs.target }}
-      run: echo "prefix=nix-build-inputs-${TARGET#packages.}-" >> "$GITHUB_OUTPUT"
-    - name: Restore build inputs
-      if: inputs.cache == 'true'
-      id: build-inputs
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      id: cache
       with:
-        path: /tmp/erm-build-inputs
-        key: ${{ steps.scope.outputs.prefix }}${{ hashFiles(startsWith(inputs.target, 'checks.') && 'nix/checks/**' || 'nix/erm.nix', 'nix/toolchains.nix', '**/Cargo.toml', '.cargo/**', 'Cargo.lock', 'flake.lock', 'rust-toolchain.toml') }}
-        restore-keys: ${{ steps.scope.outputs.prefix }}
+        target: ${{ inputs.cache-target || inputs.target }}
     - name: Build ${{ inputs.target }}
       shell: bash
       env:
         TARGET: ${{ inputs.target }}
-        CACHE: ${{ inputs.cache }}
-        MATCHED: ${{ steps.build-inputs.outputs.cache-matched-key }}
-        EXACT: ${{ steps.build-inputs.outputs.cache-hit }}
+        STATUS: ${{ steps.cache.outputs.status || 'unused' }}
       run: |
-        cache=miss
         options=()
-        if [[ -n "$MATCHED" ]]; then
-          cache=fallback
-          if [[ "$EXACT" == true ]]; then cache=exact; fi
+        if [[ $STATUS == exact || $STATUS == fallback ]]; then
           # Some inputs, including Rust toolchains, opt out of substitution.
           options+=(--option always-allow-substitutes true
                     --extra-substituters 'file:///tmp/erm-build-inputs?trusted=1&priority=1')
         fi
         start=$SECONDS
         nix build "${options[@]}" --out-link result --print-build-logs ".#$TARGET"
-        if [[ "$CACHE" == true ]]; then
-          echo "$TARGET · input cache $cache · Nix build $((SECONDS - start))s" >> "$GITHUB_STEP_SUMMARY"
-        fi
+        echo "$TARGET · input cache $STATUS · Nix build $((SECONDS - start))s" >> "$GITHUB_STEP_SUMMARY"
     # Only main saves: other branches would evict its caches.
-    - name: Export build inputs
-      env:
-        TARGET: ${{ inputs.target }}
-      if: inputs.cache == 'true' && github.ref == 'refs/heads/main' && steps.build-inputs.outputs.cache-hit != 'true'
-      shell: bash
-      run: |
-        # Drop outdated inputs, and the directories the Nix daemon created as root.
-        sudo rm -rf /tmp/erm-build-inputs
-        mkdir -p /tmp/erm-build-inputs/nar
-        store='file:///tmp/erm-build-inputs?compression=zstd&parallel-compression=true'
-        nix copy --to "$store" ".#$TARGET.inputDerivation"
-        nix flake archive --to "$store"
-    # Leave out what cache.nixos.org serves as fast. Identical paths share one archive.
-    - name: Prune build inputs
-      if: inputs.cache == 'true' && github.ref == 'refs/heads/main' && steps.build-inputs.outputs.cache-hit != 'true'
-      shell: bash
-      working-directory: /tmp/erm-build-inputs
-      run: |
-        { grep -l '^Sig: cache.nixos.org-1:' ./*.narinfo || [[ $? == 1 ]]; } | xargs -r rm # 1: no match
-        find nar -type f | { grep -vxFf <(sed -n 's/^URL: //p' ./*.narinfo) || [[ $? == 1 ]]; } | xargs -r rm
-    - name: Save build inputs
-      if: inputs.cache == 'true' && github.ref == 'refs/heads/main' && steps.build-inputs.outputs.cache-hit != 'true'
-      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+    - uses: ./.github/actions/nix-cache-save
+      if: inputs.cache == 'true' && inputs.cache-target == '' && github.ref == 'refs/heads/main' && steps.cache.outputs.status != 'exact'
       with:
-        path: /tmp/erm-build-inputs
-        key: ${{ steps.build-inputs.outputs.cache-primary-key }}
+        target: ${{ inputs.target }}
+        key: ${{ steps.cache.outputs.key }}

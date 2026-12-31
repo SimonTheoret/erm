@@ -46,7 +46,7 @@ replay/matching exists as a library function but is not called from the request 
   includes `cargo-nextest`, `cargo-insta`, `cargo-expand`, and `gdb`. It sets
   `RUSTC_WRAPPER=sccache`, so compiled crates are cached in `~/.cache/sccache` across checkouts and
   worktrees (`sccache --show-stats` shows hits).
-  CI jobs use the smaller `.#ci`, `.#actionlint` and `.#audit` shells: add a tool there too when a CI
+  CI jobs use the smaller `.#online` and `.#audit` shells: add a tool there too when a CI
   job needs it.
 - `nix build` builds the statically linked release binary; `nix build .#dockerImage` builds the
   container image.
@@ -56,8 +56,8 @@ replay/matching exists as a library function but is not called from the request 
   Docker images, checksums) when a `v<version>` tag matching `Cargo.toml` is pushed, and nightly
   from `main` as the prerelease `nightly-<UTC date>`. PRs that change it, and manual runs, build the
   assets without publishing.
-- `.github/actions/` holds the composite actions both workflows share: `cargo-build` and
-  `docker-image`. Check out the repository before using them.
+- `.github/actions/` holds the composite actions the workflows share. Check out the repository before using them.
+  Only `main` saves caches; pull requests restore them.
 - `.github/workflows/benchmark.yml` runs the `just bench` benchmark and fails if a result is
   above 115% of `main`'s latest, which each push to `main` stores in the `benchmark-data` branch.
 - `nix build .#checks.<system>.<name>` runs one check; each file of `nix/checks/` defines one, and CI

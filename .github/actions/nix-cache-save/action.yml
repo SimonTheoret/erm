@@ -1,0 +1,35 @@
+name: Save build inputs
+description: Cache what a flake output needs and cache.nixos.org lacks. Call it only on main.
+
+inputs:
+  target:
+    description: Fully qualified flake attribute, including system.
+    required: true
+  key:
+    description: Cache key from nix-cache-restore.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Export build inputs
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+      run: |
+        # Drop outdated inputs, and the directories the Nix daemon created as root.
+        sudo rm -rf /tmp/erm-build-inputs
+        mkdir -p /tmp/erm-build-inputs/nar
+        nix copy --to 'file:///tmp/erm-build-inputs?compression=zstd&parallel-compression=true' ".#$TARGET.inputDerivation"
+    # Leave out what cache.nixos.org serves as fast. Identical paths share one archive.
+    - name: Prune build inputs
+      shell: bash
+      working-directory: /tmp/erm-build-inputs
+      run: |
+        { grep -l '^Sig: cache.nixos.org-1:' ./*.narinfo || [[ $? == 1 ]]; } | xargs -r rm # 1: no match
+        find nar -type f | { grep -vxFf <(sed -n 's/^URL: //p' ./*.narinfo) || [[ $? == 1 ]]; } | xargs -r rm
+        du -sh .
+    - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: /tmp/erm-build-inputs
+        key: ${{ inputs.key }}
