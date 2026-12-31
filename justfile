@@ -14,7 +14,7 @@ check-workspace profile="dev":
     scripts/check-workspace.sh {{quote(profile)}}
 
 deny:
-    cargo deny --workspace --locked check bans licenses sources
+    cargo deny --workspace --locked check
 
 # Needs the network for the current advisories and yanked crates.
 advisories:

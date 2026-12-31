@@ -2,6 +2,6 @@
 { craneLib, args }:
 craneLib.cargoDeny {
   inherit (args) src;
-  cargoDenyExtraArgs = "--workspace";
+  cargoDenyExtraArgs = args.cargoExtraArgs;
   cargoDenyChecks = "--config ${../../deny.toml} bans licenses sources";
 }
