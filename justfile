@@ -1,11 +1,15 @@
 # Each check runs as a flake check if Nix is installed, or else with the tools in PATH.
 # Nix sees only the files that git tracks.
 
-has_nix := `command -v nix > /dev/null && echo true || echo false`
+# The flake does not support Intel Macs.
+has_nix := if os() + arch() == "macosx86_64" { "false" } else { `command -v nix > /dev/null && echo true || echo false` }
 # These checks exist only on Linux.
 has_linux_nix := if os() == "linux" { has_nix } else { "false" }
 nix_system := arch() + "-" + if os() == "macos" { "darwin" } else { os() }
-nix_build := "nix --extra-experimental-features 'nix-command flakes' build --print-build-logs"
+nix := "nix --extra-experimental-features 'nix-command flakes'"
+nix_build := nix + " build --print-build-logs"
+# Runs a tool that needs the network, which a flake check cannot use.
+online := if env("IN_NIX_SHELL", "") != "" { "" } else if has_nix == "true" { nix + " develop .#ci --command" } else { "" }
 
 [private]
 default:
@@ -40,9 +44,9 @@ actionlint: (check "actionlint" "actionlint")
 clippy: (check "clippy" "cargo clippy --locked --workspace --all-targets --all-features -- -D warnings")
 
 # Check the boundaries between the crates.
-workspace: (check "workspace" "scripts/check-workspace.sh")
+workspace: (check "workspace" "RUSTFLAGS='-D warnings' scripts/check-workspace.sh")
 
-test: (check "test" "cargo test --locked --workspace && cargo test --locked --workspace --all-features")
+test: (check "test" "export RUSTFLAGS='-D warnings'; cargo test --locked --workspace && cargo test --locked --workspace --all-features")
 
 # Check the policy of deny.toml, including the current advisories.
 deny: advisories (check "cargo-deny" "cargo deny --workspace --locked check bans licenses sources")
@@ -71,11 +75,11 @@ coverage:
 
 # Needs the network for the current advisories and yanked crates.
 advisories:
-    cargo deny --workspace --locked check advisories
+    {{ online }} cargo deny --workspace --locked check advisories
 
 # Needs the network for the public web of trust.
 crev:
-    scripts/crev.sh
+    {{ online }} scripts/crev.sh
 
 bench:
     cargo bench --locked --bench replay_timing
