@@ -1,0 +1,41 @@
+name: Build a Nix package
+description: Build ERM_PACKAGE and cache its Nix inputs on main.
+
+runs:
+  using: composite
+  steps:
+    - name: Restore the build inputs of the package
+      id: build-inputs
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: /tmp/erm-build-inputs
+        key: nix-build-inputs-${{ env.ERM_PACKAGE }}-${{ hashFiles('nix/erm.nix', '**/Cargo.toml', '.cargo/**', 'Cargo.lock', 'flake.lock', 'rust-toolchain.toml') }}
+        restore-keys: nix-build-inputs-${{ env.ERM_PACKAGE }}-
+    - name: Build package
+      shell: bash
+      run: nix build --out-link result --print-build-logs ".#packages.$ERM_PACKAGE"
+    # Only main saves: other branches would evict its caches.
+    - name: Export the build inputs of the package
+      if: github.ref == 'refs/heads/main' && steps.build-inputs.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        # Drop outdated inputs, and the directories the Nix daemon created as root.
+        sudo rm -rf /tmp/erm-build-inputs
+        mkdir -p /tmp/erm-build-inputs/nar
+        store='file:///tmp/erm-build-inputs?compression=zstd&parallel-compression=true'
+        nix copy --to "$store" ".#packages.$ERM_PACKAGE.inputDerivation"
+        nix flake archive --to "$store"
+    # Leave out what cache.nixos.org serves as fast. Identical paths share one archive.
+    - name: Prune the build inputs of the package
+      if: github.ref == 'refs/heads/main' && steps.build-inputs.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: /tmp/erm-build-inputs
+      run: |
+        { grep -l '^Sig: cache.nixos.org-1:' ./*.narinfo || [[ $? == 1 ]]; } | xargs -r rm # 1: no match
+        find nar -type f | { grep -vxFf <(sed -n 's/^URL: //p' ./*.narinfo) || [[ $? == 1 ]]; } | xargs -r rm
+    - name: Save the build inputs of the package
+      if: github.ref == 'refs/heads/main' && steps.build-inputs.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: /tmp/erm-build-inputs
+        key: ${{ steps.build-inputs.outputs.cache-primary-key }}
