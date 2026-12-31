@@ -47,8 +47,8 @@ replay/matching exists as a library function but is not called from the request 
   job needs it.
 - `nix build` builds the statically linked release binary; `nix build .#dockerImage` builds the
   container image.
-- `nix build .#windows-x86_64` (x86_64-linux only) cross-compiles `erm.exe` with MinGW and fails if
-  it needs a DLL that Windows lacks.
+- `nix build .#windows-x86_64` or `.#windows-aarch64` (x86_64-linux only) cross-compiles `erm.exe`
+  with MinGW and fails if it needs a DLL that Windows lacks.
 - `.github/workflows/ci.yml` runs formatting, Clippy, tests, `cargo vet`, `just crev`, compilation, Nix packaging, and the
   Nix-built Docker image for pull requests and pushes to `main`.
 - `.github/workflows/release.yml` publishes a GitHub release (Linux, macOS and Windows binaries,
