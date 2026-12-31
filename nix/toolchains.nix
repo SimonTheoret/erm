@@ -22,10 +22,15 @@ in
   };
   coverage = minimalWith { components = [ "llvm-tools-preview" ]; };
   audit = minimalWith { };
-  # Only cargo and rustc. A static host also needs the standard library of its target.
+  # Only cargo and rustc. Static and Windows hosts also need the standard library of their target.
   release =
     { stdenv, ... }:
+    let
+      inherit (stdenv) hostPlatform;
+    in
     minimalWith {
-      targets = lib.optional stdenv.hostPlatform.isStatic stdenv.hostPlatform.rust.rustcTarget;
+      targets = lib.optional (
+        hostPlatform.isStatic || hostPlatform.isWindows
+      ) hostPlatform.rust.rustcTarget;
     };
 }

@@ -64,6 +64,9 @@
                 ermStatic
                 ;
             };
+          }
+          // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
+            windows-x86_64 = package { targetPkgs = pkgs.pkgsCross.mingwW64; };
           };
           formatter = pkgs.nixfmt;
           devShells = import ./nix/dev-shells.nix { inherit pkgs toolchains; };
