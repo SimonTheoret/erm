@@ -27,18 +27,13 @@ The four share the global level: `--debug`, else a bare level such as `RUST_LOG=
 ## Cargo profiles
 
 - **Development** — `cargo build` uses Cargo’s default `dev` profile. Local `cargo test` uses `test`, which inherits `dev`.
-- **CI** — `cargo test --profile ci --workspace` keeps debug assertions and source locations for backtraces, with incremental compilation disabled. Run `just check-workspace ci` for the same per-crate checks as CI.
+- **CI** — `cargo test --profile ci --workspace` keeps debug assertions and source locations for backtraces, with incremental compilation disabled. Run `just workspace` for the per-crate checks of CI.
 - **Release** — `cargo build --release` uses fat LTO. Nix package builds and their tests use this profile too.
 
 ## Running CI checks locally
 
-Each file of `nix/checks` is one flake check. Run them all with `nix flake check -L`, or one with:
+`just --list` shows the checks, and `just all` runs them. With Nix installed, each recipe builds a
+flake check, defined in a file of `nix/checks`, so new files must be tracked by git. Without Nix, it
+runs the same tools from `PATH`.
 
-```sh
-nix build -L --no-link .#checks.x86_64-linux.clippy
-```
-
-Use `aarch64-linux` or `aarch64-darwin` on other systems.
-`workspace` checks crate boundaries, and `test` runs the workspace with default and all
-features. Linux also provides `process-integration` against the packaged binary.
-Running `nix flake check` on Linux includes the two NixOS VM tests as well.
+`nix flake check -L` runs every flake check, including the two NixOS VM tests on Linux.
