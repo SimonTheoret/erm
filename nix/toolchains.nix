@@ -21,6 +21,7 @@ in
     ];
   };
   coverage = minimalWith { components = [ "llvm-tools-preview" ]; };
+  audit = minimalWith { };
   # Only cargo and rustc. A static host also needs the standard library of its target.
   release =
     { stdenv, ... }:

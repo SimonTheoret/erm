@@ -66,7 +66,7 @@ in
   # runner's rustup would download another copy.
   audit = pkgs.mkShellNoCC {
     packages = [
-      (toolchains.release pkgs pkgs)
+      (toolchains.audit pkgs)
       pkgs.cargo-audit
     ];
   };
