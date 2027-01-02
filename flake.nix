@@ -64,6 +64,9 @@
                 ermStatic
                 ;
             };
+          }
+          // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+            macosWithoutNix = package { macosWithoutNix = true; };
           };
           formatter = pkgs.nixfmt;
           devShells = import ./nix/dev-shells.nix { inherit pkgs toolchains; };
