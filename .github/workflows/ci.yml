@@ -119,15 +119,15 @@ jobs:
       - uses: ./.github/actions/windows-ci
 
   macos-build:
-    name: nix package (aarch64-darwin)
+    name: nix macosWithoutNix package (aarch64-darwin)
     runs-on: macos-26
     timeout-minutes: 45
     steps:
       - *checkout
       - *install-nix
-      - uses: ./.github/actions/nix-build
+      - uses: ./.github/actions/macos-package
         with:
-          target: packages.aarch64-darwin.default
+          output: erm.tar.gz
 
   # Each consumer reuses its package in the same runner's Nix store.
   package:
