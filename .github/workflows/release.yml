@@ -101,8 +101,26 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Not built with Nix: it has no Windows support, and its macOS binaries may link to /nix/store.
-  macos-windows:
+  macos:
+    name: binary (aarch64-apple-darwin)
+    needs: version
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - *checkout
+      - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
+      - uses: ./.github/actions/macos-package
+        with:
+          output: dist/erm-${{ needs.version.outputs.label }}-aarch64-apple-darwin.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-aarch64-apple-darwin
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  # Not built with Nix: it supports neither Windows nor Intel Macs.
+  macos-intel-windows:
     name: binary (${{ matrix.target }})
     needs: version
     runs-on: ${{ matrix.runner }}
@@ -112,8 +130,6 @@ jobs:
         include:
           - target: x86_64-apple-darwin
             runner: macos-26-intel
-          - target: aarch64-apple-darwin
-            runner: macos-26
           - target: x86_64-pc-windows-msvc
             runner: windows-2025
             binary: erm.exe
@@ -151,7 +167,7 @@ jobs:
   publish:
     name: publish
     if: needs.version.outputs.tag != ''
-    needs: [version, linux, macos-windows]
+    needs: [version, linux, macos, macos-intel-windows]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

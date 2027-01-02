@@ -1,0 +1,31 @@
+name: Package the macOS binary
+description: Build the macosWithoutNix package, archive it, and check that the archived binary runs without Nix.
+
+inputs:
+  output:
+    description: Path of the .tar.gz archive to write.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/nix-build
+      with:
+        target: packages.aarch64-darwin.macosWithoutNix
+    - name: Archive the binary
+      shell: bash
+      env:
+        OUTPUT: ${{ inputs.output }}
+      run: |
+        mkdir -p "$(dirname "$OUTPUT")"
+        tar -cf - -C result/bin erm | gzip -n > "$OUTPUT"
+    - name: Run the archived binary without the Nix store
+      shell: bash
+      env:
+        OUTPUT: ${{ inputs.output }}
+      run: |
+        tar -xzf "$OUTPUT" -C "$RUNNER_TEMP"
+        expected="erm $(nix eval --raw .#macosWithoutNix.version)"
+        no_nix='(version 1) (allow default) (deny file-read* (subpath "/nix"))'
+        actual=$(sandbox-exec -p "$no_nix" "$RUNNER_TEMP/erm" --version)
+        test "$actual" = "$expected"

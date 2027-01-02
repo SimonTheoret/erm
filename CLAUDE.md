@@ -55,8 +55,8 @@ replay/matching exists as a library function but is not called from the request 
   Docker images, checksums) when a `v<version>` tag matching `Cargo.toml` is pushed, and nightly
   from `main` as the prerelease `nightly-<UTC date>`. PRs that change it, and manual runs, build the
   assets without publishing.
-- `.github/actions/` holds the composite actions both workflows share: `cargo-build` and
-  `docker-image`. Check out the repository before using them.
+- `.github/actions/` holds the composite actions both workflows share: `cargo-build`,
+  `docker-image` and `macos-package`. Check out the repository before using them.
 - `.github/workflows/benchmark.yml` runs the `just bench` benchmark and fails if a result is
   above 115% of `main`'s latest, which each push to `main` stores in the `benchmark-data` branch.
 - `nix build .#checks.<system>.<name>` runs one check; each file of `nix/checks/` defines one, and CI
